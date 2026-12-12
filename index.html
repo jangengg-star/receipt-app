@@ -927,7 +927,7 @@
     <!-- Header -->
     <header class="app-header">
       <div class="header-top">
-        <h1 class="app-title">법인카드 영수증 정리 <span class="ver-tag">v2.3</span></h1>
+        <h1 class="app-title">법인카드 영수증 정리 <span class="ver-tag">v2.4</span></h1>
         <div class="badge-group">
           <button type="button" id="badgeAi" class="status-badge" onclick="openModal('modalApi')">AI 미연결</button>
           <button type="button" id="badgeSheet" class="status-badge" onclick="openModal('modalSheet')">시트 미연결</button>
@@ -1461,9 +1461,20 @@
         }, 2500);
       }
 
-      function setStatusBox(id, type, msg) {
+      var saveStatusTimer = null;
+      function clearSaveStatus() {
+        clearTimeout(saveStatusTimer);
+        saveStatusTimer = null;
+        setStatusBox('saveStatusBox', '', '');
+      }
+
+      function setStatusBox(id, type, msg, autoHideMs) {
         var el = document.getElementById(id);
         if (!el) return;
+        if (id === 'saveStatusBox') {
+          clearTimeout(saveStatusTimer);
+          saveStatusTimer = null;
+        }
         if (!msg) {
           el.className = 'status-box';
           el.textContent = '';
@@ -1471,6 +1482,12 @@
         }
         el.className = 'status-box show ' + type;
         el.textContent = msg;
+        if (id === 'saveStatusBox' && autoHideMs > 0) {
+          saveStatusTimer = setTimeout(function () {
+            el.className = 'status-box';
+            el.textContent = '';
+          }, autoHideMs);
+        }
       }
 
       function safeParseJSON(raw, fallback) {
@@ -2683,6 +2700,7 @@
         var file = inputEl && inputEl.files && inputEl.files[0];
         if (!file) return;
         try { inputEl.value = ''; } catch (e) {}
+        clearSaveStatus();
         try {
           setStatusBox('aiStatusBox', 'info', '영수증 이미지 최적화 중...');
           var imgData = await compressImageFile(file);
@@ -2723,6 +2741,7 @@
           return;
         }
 
+        clearSaveStatus();
         var btn = document.getElementById('btnReanalyze');
         if (btn) btn.disabled = true;
 
@@ -2773,6 +2792,7 @@
       };
 
       function applyOcrResult(data, routeInfo) {
+        clearSaveStatus();
         document.getElementById('noteProject').textContent = '';
         document.getElementById('notePayment').textContent = '';
         document.getElementById('noteMerchant').textContent = '';
@@ -2920,13 +2940,14 @@
         window.resetForm();
         window.clearCurrentImage();
 
+        var savedDesc = record.merchant + ' · ' + formatNumber(record.amount) + '원';
         if (state.sheetUrl && record.synced) {
-          setStatusBox('saveStatusBox', 'success', '✓ 저장 및 구글시트 전송 완료!');
-          showToast('구글시트 전송까지 완료되었습니다.');
+          setStatusBox('saveStatusBox', 'success', '✓ 이전 건 저장 및 구글시트 전송 완료! (' + savedDesc + ')', 5000);
+          showToast('저장·전송 완료 (' + savedDesc + ')');
         } else if (state.sheetUrl && !record.synced) {
           setStatusBox('saveStatusBox', 'warn', '기기에 저장되었으나 구글시트 전송에 실패했습니다. 아래 내역에서 다시 전송할 수 있습니다.');
         } else {
-          setStatusBox('saveStatusBox', 'success', '✓ 기기에 저장되었습니다. (구글시트 미연결 상태)');
+          setStatusBox('saveStatusBox', 'success', '✓ 기기에 저장되었습니다 (' + savedDesc + ' · 시트 미연결)', 5000);
           showToast('지출 내역이 저장되었습니다.');
         }
       };
@@ -2934,6 +2955,7 @@
       window.loadRecordForEdit = function (id) {
         var r = state.records.find(function (item) { return item.id === id; });
         if (!r) return;
+        clearSaveStatus();
         document.getElementById('editingRecordId').value = r.id;
         document.getElementById('selProject').value = r.projectId || '';
         document.getElementById('selPayment').value = r.paymentId || '';
@@ -3162,6 +3184,13 @@
       function init() {
         loadState();
         document.getElementById('inpDate').value = getTodayStr();
+        ['selProject', 'selPayment', 'inpMerchant', 'inpDate', 'inpAmount', 'inpMemo'].forEach(function (fid) {
+          var fEl = document.getElementById(fid);
+          if (fEl) {
+            fEl.addEventListener('input', clearSaveStatus);
+            fEl.addEventListener('change', clearSaveStatus);
+          }
+        });
         renderBadges();
         renderSelects();
         renderRecords();
