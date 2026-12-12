@@ -1126,6 +1126,44 @@
       color: var(--danger-text);
       border: 1px solid var(--danger-border);
     }
+
+    .cat-tag {
+      font-size: 11px;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #ede9fe;
+      color: #5b21b6;
+      border: 1px solid #ddd6fe;
+    }
+
+    .quick-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .q-chip {
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      color: #334155;
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 5px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+      touch-action: manipulation;
+      -webkit-user-select: none;
+      user-select: none;
+      font-family: inherit;
+    }
+
+    .q-chip.active {
+      background: var(--primary);
+      color: #ffffff;
+      border-color: var(--primary);
+    }
   </style>
 </head>
 <body>
@@ -1133,7 +1171,7 @@
     <!-- Header -->
     <header class="app-header">
       <div class="header-top">
-        <h1 class="app-title">법인카드 영수증 정리 <span class="ver-tag">v2.12</span></h1>
+        <h1 class="app-title">법인카드 영수증 정리 <span class="ver-tag">v2.13</span></h1>
         <div class="badge-group">
           <button type="button" id="badgeAi" class="status-badge" onclick="openModal('modalApi')">AI 미연결</button>
           <button type="button" id="badgeSheet" class="status-badge" onclick="openModal('modalSheet')">시트 미연결</button>
@@ -1234,6 +1272,16 @@
       </div>
 
       <div class="field">
+        <label class="label" for="selCategory">계정과목 (식대 · 자재 · 장비임대료 등) <span class="req">*</span></label>
+        <div class="inline-row">
+          <select id="selCategory" class="control" onchange="onCategoryManualChange()"></select>
+          <button type="button" class="side-btn" onclick="openModal('modalCategories')">+ 관리/추가</button>
+        </div>
+        <div id="categoryQuickChips" class="quick-chips"></div>
+        <div id="noteCategory" class="ai-note"></div>
+      </div>
+
+      <div class="field">
         <label class="label" for="inpMerchant">가맹점명 / 공급업체 <span class="req">*</span></label>
         <div class="inline-row">
           <input type="text" id="inpMerchant" class="control" list="supplierDatalist" placeholder="예: 광성기계, 대신화물(화성수촌)" autocomplete="off" />
@@ -1289,7 +1337,8 @@
 
       <div class="filter-bar">
         <select id="filterProject" class="control" onchange="renderRecords()"></select>
-        <input type="text" id="filterSearch" class="control" placeholder="업체·품목 검색" oninput="renderRecords()" />
+        <select id="filterCategory" class="control" onchange="renderRecords()"></select>
+        <input type="text" id="filterSearch" class="control" placeholder="업체·품목·계정과목 검색" oninput="renderRecords()" />
       </div>
 
       <div class="summary-strip">
@@ -1385,6 +1434,27 @@
           <div id="supStatusBox" class="status-box"></div>
         </form>
         <div id="supplierListWrap" class="list-stack"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Account Categories -->
+  <div id="modalCategories" class="modal-backdrop" onclick="backdropClose(event, 'modalCategories')">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3 class="modal-title">계정과목 관리</h3>
+        <button type="button" class="modal-close" onclick="closeModal('modalCategories')">×</button>
+      </div>
+      <div class="modal-body">
+        <form class="sub-card" onsubmit="event.preventDefault(); addCategory(); return false;">
+          <div class="sub-card-title">새 계정과목 추가</div>
+          <div class="inline-row" style="margin-bottom:0;">
+            <input type="text" id="newCategoryName" class="control" placeholder="예: 식대, 자재, 장비임대료, 운반비" autocomplete="off" />
+            <button type="submit" class="btn btn-primary btn-sm">추가</button>
+          </div>
+          <div id="catStatusBox" class="status-box"></div>
+        </form>
+        <div id="categoryListWrap" class="list-stack"></div>
       </div>
     </div>
   </div>
@@ -1580,6 +1650,7 @@
         PROJECTS: 'crm_projects_v2',
         PAYMENTS: 'crm_payments_v2',
         SUPPLIERS: 'crm_suppliers_v2',
+        CATEGORIES: 'crm_categories_v1',
         RECORDS: 'crm_records_v2'
       };
 
@@ -1601,6 +1672,17 @@
         '대신화물(화성수촌)'
       ];
 
+      var DEFAULT_CATEGORIES = [
+        '자재',
+        '식대',
+        '장비임대료',
+        '운반비',
+        '외주가공',
+        '소모품',
+        '출장/교통비',
+        '기타'
+      ];
+
       var MODEL_FALLBACKS = [
         'gemini-flash-latest',
         'gemini-flash-lite-latest',
@@ -1618,13 +1700,14 @@
         '  var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();',
         '  var data = JSON.parse(e.postData.contents);',
         '  if (sheet.getLastRow() === 0) {',
-        '    sheet.appendRow(["등록일시", "결제일자", "공사번호", "프로젝트명", "결제수단", "가맹점/공급업체", "합계금액", "품목/적요"]);',
+        '    sheet.appendRow(["등록일시", "결제일자", "공사번호", "프로젝트명", "계정과목", "결제수단", "가맹점/공급업체", "합계금액", "품목/적요"]);',
         '  }',
         '  sheet.appendRow([',
         '    new Date(),',
         '    data.date || "",',
         '    data.projectCode || "",',
         '    data.projectLabel || "",',
+        '    data.category || "",',
         '    data.paymentLabel || "",',
         '    data.merchant || "",',
         '    (data.amount === "" || data.amount == null ? "" : Number(data.amount)),',
@@ -1646,10 +1729,13 @@
         projects: [],
         payments: [],
         suppliers: [],
+        categories: [],
         records: [],
         editingProjectId: null,
         editingPaymentId: null,
         editingSupplierIdx: null,
+        editingCategoryIdx: null,
+        categoryManual: false,
         currentImageFile: null,
         currentImageBase64: '',
         currentImageHiBase64: '',
@@ -1910,6 +1996,14 @@
           state.suppliers = DEFAULT_SUPPLIERS.slice();
         }
 
+        var rawCat = readFirstExisting([KEYS.CATEGORIES, 'receipt_categories', 'categories']);
+        var loadedCat = safeParseJSON(rawCat, null);
+        if (Array.isArray(loadedCat) && loadedCat.length > 0) {
+          state.categories = loadedCat.map(function (c) { return typeof c === 'string' ? c.trim() : String(c && c.name || '').trim(); }).filter(Boolean);
+        } else {
+          state.categories = DEFAULT_CATEGORIES.slice();
+        }
+
         var rawRec = readFirstExisting([KEYS.RECORDS, 'receipt_records', 'records']);
         var loadedRec = safeParseJSON(rawRec, []);
         state.records = Array.isArray(loadedRec) ? loadedRec : [];
@@ -1918,6 +2012,7 @@
       function persistProjects() { safeStorage.set(KEYS.PROJECTS, JSON.stringify(state.projects)); }
       function persistPayments() { safeStorage.set(KEYS.PAYMENTS, JSON.stringify(state.payments)); }
       function persistSuppliers() { safeStorage.set(KEYS.SUPPLIERS, JSON.stringify(state.suppliers)); }
+      function persistCategories() { safeStorage.set(KEYS.CATEGORIES, JSON.stringify(state.categories)); }
       function persistRecords() { safeStorage.set(KEYS.RECORDS, JSON.stringify(state.records)); }
 
       /* ---------------- Korean Jamo Decomposition & Similarity ---------------- */
@@ -1986,6 +2081,132 @@
           }
         }
         return { matched: best, score: bestScore };
+      }
+
+      /* ---------------- Account Category Auto-Classification ---------------- */
+      var CATEGORY_RULES = [
+        {
+          key: '장비임대료',
+          aliases: ['장비임대', '임대료', '중장비', '장비', '지게차', '크레인'],
+          keywords: ['지게차', '크레인', '스카이', '고소작업', '카고크레인', '굴삭기', '중장비', '장비임대', '임대료', '렌탈', '사다리차', '호이스트', 'forklift', 'crane']
+        },
+        {
+          key: '운반비',
+          aliases: ['운반', '운송', '화물', '택배', '물류'],
+          keywords: ['화물', '택배', '운송', '운반', '용달', '퀵서비스', '물류', '대신화물', '경동택배', '경동정기화물', '로젠', '한진택배', '대한통운', '착불']
+        },
+        {
+          key: '식대',
+          aliases: ['식대', '식비', '복리후생', '접대'],
+          keywords: ['식당', '식대', '점심', '저녁', '조식', '회식', '커피', '카페', '분식', '김밥', '국밥', '갈비', '삼겹', '치킨', '피자', '반점', '중화', '한식', '백반', '국수', '냉면', '돈까스', '버거', '베이커리', '빵집', '음료', '간식', '편의점', '스타벅스', '메가커피', '컴포즈', '이디야', '기사식당', '해장국', '순대국', '설렁탕', '칼국수', '찌개', '도시락', '막국수', '감자탕', '보쌈', '족발', '초밥', '횟집', '고기']
+        },
+        {
+          key: '출장/교통비',
+          aliases: ['출장', '교통', '주유', '차량', '여비'],
+          keywords: ['주유', '주유소', '주차', '주차장', '톨게이트', '하이패스', '통행료', 'ktx', 'srt', '철도', '고속도로', '택시', '숙박', '모텔', '호텔', '엔진오일', '세차']
+        },
+        {
+          key: '자재',
+          aliases: ['자재', '재료', '원자재', '부품', '매입'],
+          keywords: ['볼트', '너트', '와셔', '철판', '강재', '스틸', '파이프', '철물', '금속', '베어링', '센서', '밸브', '모터', '케이블', '전선', '자재', '부품', '브라켓', 'brkt', 'sus', 'ss400', '용접봉', '앵글', '형강', '노즐', '실린더', '호스', '피팅', '가스켓', '패킹', '스프링', '체인', '기어', '스위치', '릴레이', '히터', '단열재', '세라믹', '알루미늄', '철강']
+        },
+        {
+          key: '외주가공',
+          aliases: ['외주', '가공', '수리', '용역'],
+          keywords: ['가공', '선반', '밀링', '절곡', '레이저', '도장', '도금', '열처리', '용접', '제관', 'cnc', 'mct', '탭가공', '수리', '정비', '축로', '보수']
+        },
+        {
+          key: '소모품',
+          aliases: ['소모품', '비품', '공구'],
+          keywords: ['소모품', '장갑', '테이프', '문구', '복사', '다이소', '안전화', '마스크', '그라인더', '절단석', '윤활유', 'wd', '청소', '공구', '드릴', '사포', '휴지']
+        }
+      ];
+
+      function findRegisteredCategory(targetName, aliases) {
+        var t = String(targetName || '').trim();
+        if (t) {
+          for (var i = 0; i < state.categories.length; i++) {
+            if (state.categories[i] === t) return state.categories[i];
+          }
+          for (var j = 0; j < state.categories.length; j++) {
+            if (state.categories[j].indexOf(t) !== -1 || t.indexOf(state.categories[j]) !== -1) {
+              return state.categories[j];
+            }
+          }
+        }
+        if (Array.isArray(aliases)) {
+          for (var a = 0; a < aliases.length; a++) {
+            for (var k = 0; k < state.categories.length; k++) {
+              if (state.categories[k].indexOf(aliases[a]) !== -1) return state.categories[k];
+            }
+          }
+        }
+        return '';
+      }
+
+      function classifyCategory(merchant, memo, aiCategory) {
+        var hay = (String(merchant || '') + ' ' + String(memo || '')).toLowerCase();
+        var ruleHit = null;
+
+        for (var r = 0; r < CATEGORY_RULES.length; r++) {
+          var rule = CATEGORY_RULES[r];
+          for (var k = 0; k < rule.keywords.length; k++) {
+            var kw = rule.keywords[k];
+            if (hay.indexOf(kw) !== -1) {
+              var regCat = findRegisteredCategory(rule.key, rule.aliases);
+              if (regCat) {
+                ruleHit = { category: regCat, reason: '키워드(' + kw + ') 자동 분류', priority: r };
+                break;
+              }
+            }
+          }
+          if (ruleHit) break;
+        }
+
+        // High-confidence equipment rental / freight rules always override ambiguous AI guesses
+        if (ruleHit && ruleHit.priority <= 1) {
+          return ruleHit;
+        }
+
+        // Check AI-extracted category if valid
+        if (aiCategory) {
+          var aiMatched = findRegisteredCategory(aiCategory, null);
+          if (!aiMatched) {
+            // Match via rule aliases if AI returned synonym (e.g. '장비임대', '식비', '재료비')
+            var aiLower = String(aiCategory).toLowerCase();
+            for (var r2 = 0; r2 < CATEGORY_RULES.length; r2++) {
+              var rl = CATEGORY_RULES[r2];
+              if (rl.aliases.some(function (al) { return aiLower.indexOf(al) !== -1; })) {
+                aiMatched = findRegisteredCategory(rl.key, rl.aliases);
+                if (aiMatched) break;
+              }
+            }
+          }
+          if (aiMatched && aiMatched !== '기타') {
+            return { category: aiMatched, reason: 'AI 영수증 내용 자동 분류' };
+          }
+        }
+
+        if (ruleHit) return ruleHit;
+
+        if (aiCategory) {
+          var fallbackAi = findRegisteredCategory(aiCategory, null);
+          if (fallbackAi) return { category: fallbackAi, reason: 'AI 영수증 내용 자동 분류' };
+        }
+        return { category: '', reason: '' };
+      }
+
+      function syncCategoryOnInput() {
+        if (state.categoryManual) return;
+        var merchant = document.getElementById('inpMerchant').value.trim();
+        var memo = document.getElementById('inpMemo').value.trim();
+        if (!merchant && !memo) return;
+        var res = classifyCategory(merchant, memo, '');
+        if (res.category) {
+          document.getElementById('selCategory').value = res.category;
+          document.getElementById('noteCategory').textContent = '✓ 자동 분류: ' + res.reason;
+          renderCategoryQuickChips();
+        }
       }
 
       /* ---------------- 16-Digit Card Matching ---------------- */
@@ -2340,7 +2561,67 @@
           htmlS += '<option value="' + escapeHtml(state.suppliers[k]) + '"></option>';
         }
         dl.innerHTML = htmlS;
+
+        var selCat = document.getElementById('selCategory');
+        if (selCat) {
+          var curCat = selCat.value;
+          var htmlC = '<option value="">-- 계정과목을 선택해 주세요 --</option>';
+          for (var c = 0; c < state.categories.length; c++) {
+            var catName = state.categories[c];
+            htmlC += '<option value="' + escapeHtml(catName) + '">' + escapeHtml(catName) + '</option>';
+          }
+          selCat.innerHTML = htmlC;
+          if (curCat && state.categories.indexOf(curCat) !== -1) {
+            selCat.value = curCat;
+          }
+        }
+
+        var filterCat = document.getElementById('filterCategory');
+        if (filterCat) {
+          var curFCat = filterCat.value;
+          var htmlFC = '<option value="">전체 계정과목</option>';
+          for (var fc = 0; fc < state.categories.length; fc++) {
+            htmlFC += '<option value="' + escapeHtml(state.categories[fc]) + '">' + escapeHtml(state.categories[fc]) + '</option>';
+          }
+          filterCat.innerHTML = htmlFC;
+          if (curFCat && state.categories.indexOf(curFCat) !== -1) {
+            filterCat.value = curFCat;
+          }
+        }
+
+        renderCategoryQuickChips();
       }
+
+      function renderCategoryQuickChips() {
+        var wrap = document.getElementById('categoryQuickChips');
+        var selCat = document.getElementById('selCategory');
+        if (!wrap || !selCat) return;
+        var cur = selCat.value;
+        var html = '';
+        for (var i = 0; i < state.categories.length; i++) {
+          var name = state.categories[i];
+          var cls = 'q-chip' + (cur === name ? ' active' : '');
+          html += '<button type="button" class="' + cls + '" onclick="selectQuickCategory(' + i + ')">' + escapeHtml(name) + '</button>';
+        }
+        wrap.innerHTML = html;
+      }
+
+      window.selectQuickCategory = function (idx) {
+        var name = state.categories[idx];
+        if (!name) return;
+        state.categoryManual = true;
+        document.getElementById('selCategory').value = name;
+        document.getElementById('noteCategory').textContent = '';
+        renderCategoryQuickChips();
+        clearSaveStatus();
+      };
+
+      window.onCategoryManualChange = function () {
+        state.categoryManual = true;
+        document.getElementById('noteCategory').textContent = '';
+        renderCategoryQuickChips();
+        clearSaveStatus();
+      };
 
       function renderProjectModalList() {
         var nextCode = getNextProjectCode();
@@ -2457,6 +2738,42 @@
                 '<div class="list-row-btns">' +
                   '<button type="button" class="btn btn-soft btn-xs" onclick="startEditSupplier(' + i + ')">수정</button>' +
                   '<button type="button" class="btn btn-danger-soft btn-xs" onclick="deleteSupplier(' + i + ')">삭제</button>' +
+                '</div>' +
+              '</div>';
+          }
+        }
+        wrap.innerHTML = html;
+      }
+
+      function renderCategoryModalList() {
+        var wrap = document.getElementById('categoryListWrap');
+        if (!wrap) return;
+        if (!state.categories.length) {
+          wrap.innerHTML = '<div class="empty-state">등록된 계정과목이 없습니다.</div>';
+          return;
+        }
+
+        var html = '';
+        for (var i = 0; i < state.categories.length; i++) {
+          var name = state.categories[i];
+          if (state.editingCategoryIdx === i) {
+            html +=
+              '<div class="list-row">' +
+                '<div class="inline-edit-box">' +
+                  '<input type="text" id="editCategory_' + i + '" class="control" value="' + escapeHtml(name) + '" />' +
+                  '<div class="list-row-btns" style="justify-content:flex-end;">' +
+                    '<button type="button" class="btn btn-primary btn-xs" onclick="saveEditCategory(' + i + ')">저장</button>' +
+                    '<button type="button" class="btn btn-secondary btn-xs" onclick="cancelEditCategory()">취소</button>' +
+                  '</div>' +
+                '</div>' +
+              '</div>';
+          } else {
+            html +=
+              '<div class="list-row">' +
+                '<div class="list-row-text">' + escapeHtml(name) + '</div>' +
+                '<div class="list-row-btns">' +
+                  '<button type="button" class="btn btn-soft btn-xs" onclick="startEditCategory(' + i + ')">수정</button>' +
+                  '<button type="button" class="btn btn-danger-soft btn-xs" onclick="deleteCategory(' + i + ')">삭제</button>' +
                 '</div>' +
               '</div>';
           }
@@ -2692,12 +3009,15 @@
 
       function renderRecords() {
         var filterProj = (document.getElementById('filterProject').value || '').trim();
+        var filterCatEl = document.getElementById('filterCategory');
+        var filterCat = filterCatEl ? (filterCatEl.value || '').trim() : '';
         var query = (document.getElementById('filterSearch').value || '').trim().toLowerCase();
 
         var filtered = state.records.filter(function (rec) {
           if (filterProj && rec.projectLabel !== filterProj) return false;
+          if (filterCat && (rec.category || '') !== filterCat) return false;
           if (query) {
-            var hay = (rec.projectLabel + ' ' + rec.merchant + ' ' + rec.memo + ' ' + rec.paymentLabel + ' ' + rec.date).toLowerCase();
+            var hay = (rec.projectLabel + ' ' + (rec.category || '') + ' ' + rec.merchant + ' ' + rec.memo + ' ' + rec.paymentLabel + ' ' + rec.date).toLowerCase();
             if (hay.indexOf(query) === -1) return false;
           }
           return true;
@@ -2723,6 +3043,7 @@
             ? '<span class="sync-tag ok">시트 전송됨</span>'
             : '<span class="sync-tag wait">미전송</span>';
           var dupBadge = dupSet[r.id] ? '<span class="sync-tag dup">중복 의심</span>' : '';
+          var catBadge = r.category ? '<span class="cat-tag">' + escapeHtml(r.category) + '</span>' : '';
           html +=
             '<div class="record-item">' +
               '<div class="record-top">' +
@@ -2731,6 +3052,7 @@
               '</div>' +
               '<div class="record-meta">' + escapeHtml(r.merchant) + (r.memo ? ' · ' + escapeHtml(r.memo) : '') + '</div>' +
               '<div class="record-sub">' +
+                catBadge +
                 '<span>' + escapeHtml(r.date) + (r.time ? ' ' + escapeHtml(r.time) : '') + '</span>' +
                 '<span>' + escapeHtml(r.paymentLabel) + '</span>' +
                 (r.approvalNo ? '<span>승인 ' + escapeHtml(r.approvalNo) + '</span>' : '') +
@@ -2779,6 +3101,10 @@
           state.editingSupplierIdx = null;
           setStatusBox('supStatusBox', '', '');
           renderSupplierModalList();
+        } else if (id === 'modalCategories') {
+          state.editingCategoryIdx = null;
+          setStatusBox('catStatusBox', '', '');
+          renderCategoryModalList();
         } else if (id === 'modalApi') {
           document.getElementById('inpApiKey').value = state.apiKey;
           document.getElementById('inpApiKey').type = 'password';
@@ -3210,6 +3536,91 @@
         });
       };
 
+      /* ---------------- Account Categories CRUD ---------------- */
+      window.addCategory = function () {
+        var inp = document.getElementById('newCategoryName');
+        var name = inp ? inp.value.trim() : '';
+        if (!name) {
+          setStatusBox('catStatusBox', 'warn', '계정과목명을 입력해 주세요.');
+          showToast('계정과목명을 입력해 주세요.');
+          if (inp) inp.focus();
+          return;
+        }
+        if (state.categories.indexOf(name) !== -1) {
+          setStatusBox('catStatusBox', 'warn', '이미 등록된 계정과목입니다.');
+          showToast('이미 등록된 계정과목입니다.');
+          return;
+        }
+        state.categories.push(name);
+        persistCategories();
+        if (inp) inp.value = '';
+        if (document.activeElement && typeof document.activeElement.blur === 'function') {
+          document.activeElement.blur();
+        }
+        renderSelects();
+        renderCategoryModalList();
+        document.getElementById('selCategory').value = name;
+        state.categoryManual = true;
+        renderCategoryQuickChips();
+        setStatusBox('catStatusBox', 'success', '✓ 계정과목 추가됨: ' + name);
+        showToast('계정과목이 추가되었습니다.');
+      };
+
+      window.startEditCategory = function (idx) {
+        state.editingCategoryIdx = idx;
+        renderCategoryModalList();
+      };
+
+      window.cancelEditCategory = function () {
+        state.editingCategoryIdx = null;
+        renderCategoryModalList();
+      };
+
+      window.saveEditCategory = function (idx) {
+        var el = document.getElementById('editCategory_' + idx);
+        if (!el) return;
+        var newVal = el.value.trim();
+        if (!newVal) {
+          showToast('계정과목명을 입력해 주세요.');
+          return;
+        }
+        var oldVal = state.categories[idx];
+        state.categories[idx] = newVal;
+        state.editingCategoryIdx = null;
+        persistCategories();
+
+        // Sync existing saved records that referenced the old category name
+        var changed = false;
+        for (var r = 0; r < state.records.length; r++) {
+          if (state.records[r].category === oldVal) {
+            state.records[r].category = newVal;
+            changed = true;
+          }
+        }
+        if (changed) persistRecords();
+
+        var selCat = document.getElementById('selCategory');
+        var wasSelected = selCat && selCat.value === oldVal;
+        renderSelects();
+        if (wasSelected && selCat) {
+          selCat.value = newVal;
+          renderCategoryQuickChips();
+        }
+        renderCategoryModalList();
+        renderRecords();
+        showToast('계정과목이 수정되었습니다.');
+      };
+
+      window.deleteCategory = function (idx) {
+        askConfirm('이 계정과목을 목록에서 삭제할까요? (기존 저장된 지출 내역은 유지됩니다)', function () {
+          state.categories.splice(idx, 1);
+          persistCategories();
+          renderSelects();
+          renderCategoryModalList();
+          showToast('계정과목이 삭제되었습니다.');
+        });
+      };
+
       /* ---------------- Resilient 3-Stage Gemini API Engine ---------------- */
       function sleep(ms) {
         return new Promise(function (resolve) { setTimeout(resolve, ms); });
@@ -3568,9 +3979,10 @@
 
           // Do NOT inject registered project codes or concrete examples into the prompt,
           // otherwise lightweight models hallucinate a listed code when no code is written on the receipt.
+          var catListStr = state.categories.slice(0, 15).join('|');
           var prompt =
             '한국 법인카드 영수증/거래명세서 이미지에서 실제 보이는 글자만 JSON으로 추출(추측·생성 금지): ' +
-            '{"projectCode":"이미지에 직접 적힌 공사번호(영문+숫자-숫자 형태)만 그대로 추출. 안 보이면 반드시 빈 문자열. 단말기·승인·사업자·가맹점번호 제외","projectHint":"여백에 손글씨나 비고로 적힌 현장명/프로젝트명만 그대로 추출(없으면 빈 문자열)","cardNumber":"인쇄된 카드번호(*포함 그대로)","paymentType":"카드|현금|계좌이체|정기결제","merchant":"가맹점/공급업체명","date":"YYYY-MM-DD","time":"HH:MM","approvalNo":"승인번호(숫자만)","amount":숫자,"memo":"품목 또는 하단 손글씨 적요 요약"}. ' +
+            '{"projectCode":"이미지에 직접 적힌 공사번호(영문+숫자-숫자 형태)만 그대로 추출. 안 보이면 반드시 빈 문자열. 단말기·승인·사업자·가맹점번호 제외","projectHint":"여백에 손글씨나 비고로 적힌 현장명/프로젝트명만 그대로 추출(없으면 빈 문자열)","cardNumber":"인쇄된 카드번호(*포함 그대로)","paymentType":"카드|현금|계좌이체|정기결제","category":"영수증 성격에 맞는 계정과목 1개 선택(' + catListStr + ')","merchant":"가맹점/공급업체명","date":"YYYY-MM-DD","time":"HH:MM","approvalNo":"승인번호(숫자만)","amount":숫자,"memo":"품목 또는 하단 손글씨 적요 요약"}. ' +
             '이미지에 없는 항목은 반드시 빈 문자열("")로 출력.';
 
           var genConfig = {
@@ -3612,6 +4024,7 @@
         clearSaveStatus();
         document.getElementById('noteProject').textContent = '';
         document.getElementById('notePayment').textContent = '';
+        document.getElementById('noteCategory').textContent = '';
         document.getElementById('noteMerchant').textContent = '';
 
         clearPendingProjectMemo();
@@ -3676,8 +4089,23 @@
           document.getElementById('inpDate').value = rawDate;
         }
 
-        // 5. Memo first (needed together with merchant to detect forklift slips)
+        // 5. Memo first (needed together with merchant to detect forklift slips & account category)
         document.getElementById('inpMemo').value = data.memo ? String(data.memo).trim() : '';
+
+        // 5-b. Account Category auto-classification
+        state.categoryManual = false;
+        var catRes = classifyCategory(
+          document.getElementById('inpMerchant').value,
+          document.getElementById('inpMemo').value,
+          data.category
+        );
+        if (catRes.category) {
+          document.getElementById('selCategory').value = catRes.category;
+          document.getElementById('noteCategory').textContent = '✓ 자동 분류: ' + catRes.reason;
+        } else {
+          document.getElementById('selCategory').value = '';
+        }
+        renderCategoryQuickChips();
 
         // 6. Amount (for forklift slips: keep editable if amount exists, auto-check skip if amount is absent)
         state.skipAmountManual = false;
@@ -3718,6 +4146,7 @@
         document.getElementById('editingRecordId').value = '';
         document.getElementById('selProject').value = '';
         document.getElementById('selPayment').value = '';
+        document.getElementById('selCategory').value = '';
         document.getElementById('inpMerchant').value = '';
         document.getElementById('inpDate').value = getTodayStr();
         document.getElementById('inpAmount').value = '';
@@ -3725,7 +4154,10 @@
         document.getElementById('noteProject').textContent = '';
         clearPendingProjectMemo();
         document.getElementById('notePayment').textContent = '';
+        document.getElementById('noteCategory').textContent = '';
         document.getElementById('noteMerchant').textContent = '';
+        state.categoryManual = false;
+        renderCategoryQuickChips();
         state.currentApprovalNo = '';
         state.currentTime = '';
         state.skipAmountManual = false;
@@ -3756,6 +4188,7 @@
 
         var projId = document.getElementById('selProject').value;
         var payId = document.getElementById('selPayment').value;
+        var category = document.getElementById('selCategory').value.trim();
         var merchant = document.getElementById('inpMerchant').value.trim();
         var date = document.getElementById('inpDate').value;
         var memo = document.getElementById('inpMemo').value.trim();
@@ -3764,6 +4197,7 @@
 
         if (!projId) { showToast('프로젝트를 선택해 주세요.'); return; }
         if (!payId) { showToast('결제수단을 선택해 주세요.'); return; }
+        if (!category) { showToast('계정과목을 선택해 주세요.'); return; }
         if (!merchant) { showToast('가맹점명 / 공급업체를 입력해 주세요.'); return; }
         if (!date) { showToast('결제일자를 선택해 주세요.'); return; }
         if (!skipAmt && !amount) { showToast('합계 금액을 입력하거나 [금액 입력 안 함]을 선택해 주세요.'); return; }
@@ -3806,6 +4240,7 @@
           projectId: proj.id,
           projectCode: proj.code,
           projectLabel: formatProjectLabel(proj),
+          category: category,
           paymentId: pay.id,
           paymentLabel: paymentLabel,
           merchant: merchant,
@@ -3858,6 +4293,15 @@
         document.getElementById('editingRecordId').value = r.id;
         document.getElementById('selProject').value = r.projectId || '';
         document.getElementById('selPayment').value = r.paymentId || '';
+        if (r.category && state.categories.indexOf(r.category) === -1) {
+          state.categories.push(r.category);
+          persistCategories();
+          renderSelects();
+        }
+        document.getElementById('selCategory').value = r.category || '';
+        state.categoryManual = !!r.category;
+        document.getElementById('noteCategory').textContent = '';
+        renderCategoryQuickChips();
         document.getElementById('inpMerchant').value = r.merchant || '';
         document.getElementById('inpDate').value = r.date || getTodayStr();
         document.getElementById('inpMemo').value = r.memo || '';
@@ -4020,6 +4464,7 @@
           projects: state.projects,
           payments: state.payments,
           suppliers: state.suppliers,
+          categories: state.categories,
           records: state.records,
           autoAddProject: state.autoAddProject
         };
@@ -4044,6 +4489,7 @@
             if (Array.isArray(data.projects)) { state.projects = data.projects; persistProjects(); }
             if (Array.isArray(data.payments)) { state.payments = data.payments; persistPayments(); }
             if (Array.isArray(data.suppliers)) { state.suppliers = data.suppliers; persistSuppliers(); }
+            if (Array.isArray(data.categories) && data.categories.length) { state.categories = data.categories; persistCategories(); }
             if (Array.isArray(data.records)) { state.records = data.records; persistRecords(); }
             if (typeof data.autoAddProject === 'boolean') {
               state.autoAddProject = data.autoAddProject;
@@ -4076,7 +4522,7 @@
           return;
         }
         var lines = [
-          ['결제일자', '공사번호', '프로젝트명', '결제수단', '가맹점/공급업체', '합계금액', '품목/적요', '시트전송'].map(csvCell).join(',')
+          ['결제일자', '공사번호', '프로젝트명', '계정과목', '결제수단', '가맹점/공급업체', '합계금액', '품목/적요', '시트전송'].map(csvCell).join(',')
         ];
         for (var i = 0; i < state.records.length; i++) {
           var r = state.records[i];
@@ -4084,6 +4530,7 @@
             r.date,
             r.projectCode || '',
             r.projectLabel,
+            r.category || '',
             r.paymentLabel,
             r.merchant,
             isNoAmountRecord(r) ? '' : r.amount,
@@ -4106,6 +4553,7 @@
             var onFieldUpdate = function () {
               if (fid === 'inpMerchant' || fid === 'inpMemo') {
                 syncForkliftAmountOnInput();
+                syncCategoryOnInput();
               }
               clearSaveStatus();
               refreshDuplicateBanner();
