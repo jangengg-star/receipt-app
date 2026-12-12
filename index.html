@@ -1074,7 +1074,7 @@
     <!-- Header -->
     <header class="app-header">
       <div class="header-top">
-        <h1 class="app-title">법인카드 영수증 정리 <span class="ver-tag">v2.8</span></h1>
+        <h1 class="app-title">법인카드 영수증 정리 <span class="ver-tag">v2.9</span></h1>
         <div class="badge-group">
           <button type="button" id="badgeAi" class="status-badge" onclick="openModal('modalApi')">AI 미연결</button>
           <button type="button" id="badgeSheet" class="status-badge" onclick="openModal('modalSheet')">시트 미연결</button>
@@ -2419,7 +2419,7 @@
             '<strong>기존 내역:</strong> ' + escapeHtml(r.projectLabel) + ' · ' + escapeHtml(r.merchant) +
             ' · ' + formatNumber(r.amount) + '원' + (r.memo ? ' (' + escapeHtml(r.memo) + ')' : '') +
           '</div>' +
-          '<button type="button" class="btn btn-secondary btn-xs" onclick="loadRecordForEdit('' + escapeHtml(r.id) + '')">기존 내역 수정으로 전환</button>';
+          '<button type="button" class="btn btn-secondary btn-xs" onclick="loadRecordForEdit(\'' + escapeHtml(r.id) + '\')">기존 내역 수정으로 전환</button>';
       }
 
       function openDuplicateModal(dup) {
