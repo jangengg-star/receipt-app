@@ -1021,6 +1021,52 @@
       line-height: 1.5;
       word-break: keep-all;
     }
+
+    .dup-warn-box {
+      display: none;
+      margin-top: 12px;
+      padding: 12px 13px;
+      border-radius: 13px;
+      border: 1.5px solid var(--danger-border);
+      background: var(--danger-bg);
+      color: var(--danger-text);
+    }
+
+    .dup-warn-box.show {
+      display: block;
+    }
+
+    .dup-warn-title {
+      font-size: 13.5px;
+      font-weight: 800;
+      margin-bottom: 4px;
+    }
+
+    .dup-warn-detail {
+      font-size: 12.5px;
+      color: #7f1d1d;
+      line-height: 1.45;
+      margin-bottom: 8px;
+      word-break: break-word;
+    }
+
+    .dup-modal-detail {
+      padding: 11px 12px;
+      border-radius: 12px;
+      background: #f8fafc;
+      border: 1px solid var(--border-soft);
+      font-size: 13px;
+      color: #1e293b;
+      line-height: 1.5;
+      margin-bottom: 14px;
+      word-break: break-word;
+    }
+
+    .sync-tag.dup {
+      background: var(--danger-bg);
+      color: var(--danger-text);
+      border: 1px solid var(--danger-border);
+    }
   </style>
 </head>
 <body>
@@ -1028,7 +1074,7 @@
     <!-- Header -->
     <header class="app-header">
       <div class="header-top">
-        <h1 class="app-title">법인카드 영수증 정리 <span class="ver-tag">v2.7</span></h1>
+        <h1 class="app-title">법인카드 영수증 정리 <span class="ver-tag">v2.8</span></h1>
         <div class="badge-group">
           <button type="button" id="badgeAi" class="status-badge" onclick="openModal('modalApi')">AI 미연결</button>
           <button type="button" id="badgeSheet" class="status-badge" onclick="openModal('modalSheet')">시트 미연결</button>
@@ -1155,6 +1201,8 @@
         <label class="label" for="inpMemo">품목 / 적요 (메모)</label>
         <input type="text" id="inpMemo" class="control" placeholder="예: 탭가공, 용접봉, 현장 식대" />
       </div>
+
+      <div id="dupWarnBox" class="dup-warn-box"></div>
 
       <div id="saveStatusBox" class="status-box"></div>
 
@@ -1407,6 +1455,22 @@
     </div>
   </div>
 
+  <!-- Modal: Duplicate Receipt Block -->
+  <div id="modalDuplicate" class="modal-backdrop" style="align-items:center;z-index:1550;" onclick="backdropClose(event, 'modalDuplicate')">
+    <div class="confirm-sheet">
+      <p id="dupModalTitle" class="confirm-msg" style="margin-bottom:8px;color:#b91c1c;">⚠️ 동일한 영수증이 이미 저장되어 있습니다</p>
+      <p id="dupModalReason" class="helper-text" style="margin-bottom:10px;color:#334155;"></p>
+      <div id="dupModalDetail" class="dup-modal-detail"></div>
+      <div class="two-col-eq" style="margin-bottom:0;">
+        <button type="button" class="btn btn-primary btn-sm" onclick="closeDuplicateModal()">저장 취소</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="editExistingDuplicate()">기존 내역 수정</button>
+      </div>
+      <div id="dupForceWrap" style="margin-top:10px;text-align:center;display:none;">
+        <button type="button" class="link-btn" onclick="forceSaveDuplicate()">동일 일자·금액의 별도 영수증으로 저장</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast"></div>
 
   <script>
@@ -1523,7 +1587,11 @@
         currentImageFile: null,
         currentImageBase64: '',
         currentImageHiBase64: '',
-        currentImageMime: 'image/jpeg'
+        currentImageMime: 'image/jpeg',
+        currentApprovalNo: '',
+        currentTime: '',
+        isSubmitting: false,
+        activeDuplicateId: null
       };
 
       /* ---------------- Helpers ---------------- */
@@ -2238,6 +2306,185 @@
         wrap.innerHTML = html;
       }
 
+      /* ---------------- Duplicate Receipt Detection & Blocking ---------------- */
+      function normalizeApprovalNo(raw) {
+        return String(raw || '').replace(/[^0-9]/g, '');
+      }
+
+      function normalizeTimeStr(raw) {
+        var m = String(raw || '').trim().match(/(\d{1,2}):(\d{2})/);
+        if (!m) return '';
+        return String(parseInt(m[1], 10)).padStart(2, '0') + ':' + m[2];
+      }
+
+      function isMerchantSame(a, b) {
+        var na = String(a || '').trim();
+        var nb = String(b || '').trim();
+        if (!na || !nb) return false;
+        if (na.toLowerCase().replace(/\s+/g, '') === nb.toLowerCase().replace(/\s+/g, '')) return true;
+        return jamoSimilarity(na, nb) >= 0.85;
+      }
+
+      function findDuplicateRecord(cand, ignoreId) {
+        if (!cand || !cand.date || !cand.amount) return null;
+        var candApp = normalizeApprovalNo(cand.approvalNo);
+        var candTime = normalizeTimeStr(cand.time);
+        var candAmt = Number(cand.amount || 0);
+        if (candAmt <= 0) return null;
+
+        for (var i = 0; i < state.records.length; i++) {
+          var r = state.records[i];
+          if (!r || (ignoreId && r.id === ignoreId)) continue;
+          if (r.date !== cand.date || Number(r.amount || 0) !== candAmt) continue;
+
+          var recApp = normalizeApprovalNo(r.approvalNo);
+          var recTime = normalizeTimeStr(r.time);
+
+          // 1. Exact approval number match -> 100% same receipt (hard block)
+          if (candApp.length >= 4 && recApp.length >= 4) {
+            if (candApp === recApp) {
+              return {
+                record: r,
+                exact: true,
+                reason: '승인번호(' + candApp + ')·결제일자·금액이 완전히 일치하는 동일한 영수증입니다.'
+              };
+            }
+            // Different approval numbers on both sides -> definitely different receipts
+            continue;
+          }
+
+          // 2. Same date + same amount + same/similar merchant
+          if (!isMerchantSame(cand.merchant, r.merchant)) continue;
+
+          // If both have timestamps and they differ -> separate transactions on the same day
+          if (candTime && recTime && candTime !== recTime) continue;
+
+          // If both have payment methods selected and they differ (without matching time/approval) -> skip
+          var payMatches = !cand.paymentId || !r.paymentId || cand.paymentId === r.paymentId ||
+            (cand.paymentLabel && r.paymentLabel && cand.paymentLabel === r.paymentLabel);
+          if (!payMatches && !(candTime && recTime && candTime === recTime)) continue;
+
+          if (candTime && recTime && candTime === recTime) {
+            return {
+              record: r,
+              exact: true,
+              reason: '결제일시(' + cand.date + ' ' + candTime + ')·가맹점·금액이 일치하는 동일한 영수증입니다.'
+            };
+          }
+
+          return {
+            record: r,
+            exact: false,
+            reason: '동일한 결제일자(' + cand.date + ')·가맹점·금액·결제수단 내역이 이미 저장되어 있습니다.'
+          };
+        }
+        return null;
+      }
+
+      function getCurrentFormCandidate() {
+        var payId = document.getElementById('selPayment').value;
+        var pay = state.payments.find(function (pm) { return pm.id === payId; });
+        return {
+          date: document.getElementById('inpDate').value,
+          amount: parseAmount(document.getElementById('inpAmount').value),
+          merchant: document.getElementById('inpMerchant').value.trim(),
+          paymentId: payId,
+          paymentLabel: pay ? formatPaymentLabel(pay) : '',
+          approvalNo: state.currentApprovalNo,
+          time: state.currentTime
+        };
+      }
+
+      function refreshDuplicateBanner() {
+        var box = document.getElementById('dupWarnBox');
+        if (!box) return;
+        var editId = document.getElementById('editingRecordId').value;
+        if (editId) {
+          box.className = 'dup-warn-box';
+          box.innerHTML = '';
+          return;
+        }
+        var dup = findDuplicateRecord(getCurrentFormCandidate(), '');
+        if (!dup) {
+          box.className = 'dup-warn-box';
+          box.innerHTML = '';
+          return;
+        }
+        var r = dup.record;
+        box.className = 'dup-warn-box show';
+        box.innerHTML =
+          '<div class="dup-warn-title">⚠️ 이미 저장된 동일한 영수증입니다 (중복 저장 차단됨)</div>' +
+          '<div class="dup-warn-detail">' +
+            escapeHtml(dup.reason) + '<br>' +
+            '<strong>기존 내역:</strong> ' + escapeHtml(r.projectLabel) + ' · ' + escapeHtml(r.merchant) +
+            ' · ' + formatNumber(r.amount) + '원' + (r.memo ? ' (' + escapeHtml(r.memo) + ')' : '') +
+          '</div>' +
+          '<button type="button" class="btn btn-secondary btn-xs" onclick="loadRecordForEdit('' + escapeHtml(r.id) + '')">기존 내역 수정으로 전환</button>';
+      }
+
+      function openDuplicateModal(dup) {
+        var r = dup.record;
+        state.activeDuplicateId = r.id;
+        document.getElementById('dupModalReason').textContent = dup.reason;
+        document.getElementById('dupModalDetail').innerHTML =
+          '<div><strong>' + escapeHtml(r.projectLabel) + '</strong></div>' +
+          '<div>' + escapeHtml(r.merchant) + (r.memo ? ' · ' + escapeHtml(r.memo) : '') + '</div>' +
+          '<div style="color:#475569;margin-top:3px;">' +
+            escapeHtml(r.date) + (r.time ? ' ' + escapeHtml(r.time) : '') +
+            ' · ' + formatNumber(r.amount) + '원 · ' + escapeHtml(r.paymentLabel) +
+            (r.approvalNo ? ' · 승인 ' + escapeHtml(r.approvalNo) : '') +
+          '</div>';
+        var forceWrap = document.getElementById('dupForceWrap');
+        if (forceWrap) {
+          forceWrap.style.display = dup.exact ? 'none' : 'block';
+        }
+        document.getElementById('modalDuplicate').classList.add('open');
+      }
+
+      window.closeDuplicateModal = function () {
+        document.getElementById('modalDuplicate').classList.remove('open');
+      };
+
+      window.editExistingDuplicate = function () {
+        var targetId = state.activeDuplicateId;
+        window.closeDuplicateModal();
+        if (targetId) window.loadRecordForEdit(targetId);
+      };
+
+      window.forceSaveDuplicate = function () {
+        window.closeDuplicateModal();
+        window.submitRecord(true);
+      };
+
+      function getDuplicateRecordIdSet() {
+        var dupIds = {};
+        for (var i = 0; i < state.records.length; i++) {
+          var a = state.records[i];
+          if (!a) continue;
+          for (var j = i + 1; j < state.records.length; j++) {
+            var b = state.records[j];
+            if (!b) continue;
+            if (a.date !== b.date || Number(a.amount || 0) !== Number(b.amount || 0)) continue;
+            var aApp = normalizeApprovalNo(a.approvalNo);
+            var bApp = normalizeApprovalNo(b.approvalNo);
+            if (aApp.length >= 4 && bApp.length >= 4) {
+              if (aApp === bApp) { dupIds[a.id] = true; dupIds[b.id] = true; }
+              continue;
+            }
+            if (isMerchantSame(a.merchant, b.merchant) &&
+                (!a.paymentId || !b.paymentId || a.paymentId === b.paymentId)) {
+              var aTime = normalizeTimeStr(a.time);
+              var bTime = normalizeTimeStr(b.time);
+              if (!aTime || !bTime || aTime === bTime) {
+                dupIds[a.id] = true;
+                dupIds[b.id] = true;
+              }
+            }
+          }
+        }
+        return dupIds;
+      }
+
       function renderRecords() {
         var filterProj = (document.getElementById('filterProject').value || '').trim();
         var query = (document.getElementById('filterSearch').value || '').trim().toLowerCase();
@@ -2263,12 +2510,14 @@
           return;
         }
 
+        var dupSet = getDuplicateRecordIdSet();
         var html = '';
         for (var j = 0; j < filtered.length; j++) {
           var r = filtered[j];
           var syncBadge = r.synced
             ? '<span class="sync-tag ok">시트 전송됨</span>'
             : '<span class="sync-tag wait">미전송</span>';
+          var dupBadge = dupSet[r.id] ? '<span class="sync-tag dup">중복 의심</span>' : '';
           html +=
             '<div class="record-item">' +
               '<div class="record-top">' +
@@ -2277,9 +2526,11 @@
               '</div>' +
               '<div class="record-meta">' + escapeHtml(r.merchant) + (r.memo ? ' · ' + escapeHtml(r.memo) : '') + '</div>' +
               '<div class="record-sub">' +
-                '<span>' + escapeHtml(r.date) + '</span>' +
+                '<span>' + escapeHtml(r.date) + (r.time ? ' ' + escapeHtml(r.time) : '') + '</span>' +
                 '<span>' + escapeHtml(r.paymentLabel) + '</span>' +
+                (r.approvalNo ? '<span>승인 ' + escapeHtml(r.approvalNo) + '</span>' : '') +
                 syncBadge +
+                dupBadge +
               '</div>' +
               '<div class="record-actions">' +
                 (!r.synced && state.sheetUrl ? '<button type="button" class="btn btn-soft btn-xs" onclick="resendRecord(\'' + escapeHtml(r.id) + '\')">시트 전송</button>' : '') +
@@ -3063,9 +3314,12 @@
         state.currentImageFile = null;
         state.currentImageBase64 = '';
         state.currentImageHiBase64 = '';
+        state.currentApprovalNo = '';
+        state.currentTime = '';
         document.getElementById('previewImg').src = '';
         document.getElementById('previewWrap').classList.remove('show');
         setStatusBox('aiStatusBox', '', '');
+        refreshDuplicateBanner();
       };
 
       function extractJsonFromText(text) {
@@ -3111,7 +3365,7 @@
           var codeHints = state.projects.map(function (p) { return p.code; }).filter(Boolean).slice(0, 25).join(',');
           var prompt =
             '한국 법인카드 영수증/거래명세서에서 JSON만 추출: ' +
-            '{"projectCode":"손글씨 공사번호(예:RZ26-001)","projectHint":"손글씨 현장/프로젝트명","cardNumber":"인쇄된 카드번호(*포함 그대로)","paymentType":"카드|현금|계좌이체|정기결제","merchant":"가맹점/공급업체명","date":"YYYY-MM-DD","amount":숫자,"memo":"주요 품목 요약"}. ' +
+            '{"projectCode":"손글씨 공사번호(예:RZ26-001)","projectHint":"손글씨 현장/프로젝트명","cardNumber":"인쇄된 카드번호(*포함 그대로)","paymentType":"카드|현금|계좌이체|정기결제","merchant":"가맹점/공급업체명","date":"YYYY-MM-DD","time":"HH:MM","approvalNo":"승인번호(숫자만)","amount":숫자,"memo":"주요 품목 요약"}. ' +
             '없는 값은 빈 문자열. ' +
             (codeHints ? ('공사번호 참고:' + codeHints) : '');
 
@@ -3223,12 +3477,21 @@
           document.getElementById('inpAmount').value = formatNumber(amt);
         }
 
-        // 6. Memo
+        // 6. Memo & Receipt unique metadata (approvalNo / time)
         if (data.memo) {
           document.getElementById('inpMemo').value = String(data.memo).trim();
         }
+        state.currentApprovalNo = normalizeApprovalNo(data.approvalNo);
+        state.currentTime = normalizeTimeStr(data.time);
 
-        setStatusBox('aiStatusBox', 'success', '✓ AI 영수증 판독 완료 (' + routeInfo + ') · 아래 내용을 확인 후 저장하세요.');
+        refreshDuplicateBanner();
+        var dupFound = findDuplicateRecord(getCurrentFormCandidate(), document.getElementById('editingRecordId').value);
+        if (dupFound) {
+          setStatusBox('aiStatusBox', 'warn', '⚠️ 판독 완료 (' + routeInfo + ') · 이미 저장된 동일한 영수증으로 확인되었습니다.');
+          showToast('이미 저장된 동일한 영수증입니다.');
+        } else {
+          setStatusBox('aiStatusBox', 'success', '✓ AI 영수증 판독 완료 (' + routeInfo + ') · 아래 내용을 확인 후 저장하세요.');
+        }
       }
 
       /* ---------------- Form & Record Submission ---------------- */
@@ -3249,8 +3512,11 @@
         clearPendingProjectMemo();
         document.getElementById('notePayment').textContent = '';
         document.getElementById('noteMerchant').textContent = '';
+        state.currentApprovalNo = '';
+        state.currentTime = '';
         document.getElementById('btnSubmitRecord').textContent = '지출 내역 저장 및 구글시트 전송';
         setStatusBox('saveStatusBox', '', '');
+        refreshDuplicateBanner();
       };
 
       async function sendToGoogleSheet(record) {
@@ -3268,7 +3534,9 @@
         }
       }
 
-      window.submitRecord = async function () {
+      window.submitRecord = async function (forceSave) {
+        if (state.isSubmitting) return;
+
         var projId = document.getElementById('selProject').value;
         var payId = document.getElementById('selPayment').value;
         var merchant = document.getElementById('inpMerchant').value.trim();
@@ -3287,6 +3555,27 @@
         if (!proj || !pay) return;
 
         var editId = document.getElementById('editingRecordId').value;
+        var paymentLabel = formatPaymentLabel(pay);
+
+        // Block duplicate receipts before saving or sending to Google Sheets
+        if (!editId && !forceSave) {
+          var dup = findDuplicateRecord({
+            date: date,
+            amount: amount,
+            merchant: merchant,
+            paymentId: pay.id,
+            paymentLabel: paymentLabel,
+            approvalNo: state.currentApprovalNo,
+            time: state.currentTime
+          }, '');
+          if (dup) {
+            refreshDuplicateBanner();
+            openDuplicateModal(dup);
+            return;
+          }
+        }
+
+        state.isSubmitting = true;
         var btn = document.getElementById('btnSubmitRecord');
         btn.disabled = true;
 
@@ -3297,9 +3586,11 @@
           projectCode: proj.code,
           projectLabel: formatProjectLabel(proj),
           paymentId: pay.id,
-          paymentLabel: formatPaymentLabel(pay),
+          paymentLabel: paymentLabel,
           merchant: merchant,
           date: date,
+          time: state.currentTime || '',
+          approvalNo: state.currentApprovalNo || '',
           amount: amount,
           memo: memo,
           synced: false
@@ -3321,6 +3612,7 @@
         persistRecords();
         renderRecords();
         btn.disabled = false;
+        state.isSubmitting = false;
 
         window.resetForm();
         window.clearCurrentImage();
@@ -3348,6 +3640,9 @@
         document.getElementById('inpDate').value = r.date || getTodayStr();
         document.getElementById('inpAmount').value = formatNumber(r.amount);
         document.getElementById('inpMemo').value = r.memo || '';
+        state.currentApprovalNo = r.approvalNo || '';
+        state.currentTime = r.time || '';
+        refreshDuplicateBanner();
         document.getElementById('btnSubmitRecord').textContent = '수정 내용 저장';
         window.scrollTo({ top: 180, behavior: 'smooth' });
         showToast('수정 모드로 불러왔습니다.');
@@ -3358,6 +3653,7 @@
           state.records = state.records.filter(function (r) { return r.id !== id; });
           persistRecords();
           renderRecords();
+          refreshDuplicateBanner();
           showToast('삭제되었습니다.');
         });
       };
@@ -3577,8 +3873,8 @@
         ['selProject', 'selPayment', 'inpMerchant', 'inpDate', 'inpAmount', 'inpMemo'].forEach(function (fid) {
           var fEl = document.getElementById(fid);
           if (fEl) {
-            fEl.addEventListener('input', clearSaveStatus);
-            fEl.addEventListener('change', clearSaveStatus);
+            fEl.addEventListener('input', function () { clearSaveStatus(); refreshDuplicateBanner(); });
+            fEl.addEventListener('change', function () { clearSaveStatus(); refreshDuplicateBanner(); });
           }
         });
         var selProjEl = document.getElementById('selProject');
