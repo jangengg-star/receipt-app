@@ -1028,7 +1028,7 @@
     <!-- Header -->
     <header class="app-header">
       <div class="header-top">
-        <h1 class="app-title">법인카드 영수증 정리 <span class="ver-tag">v2.6</span></h1>
+        <h1 class="app-title">법인카드 영수증 정리 <span class="ver-tag">v2.7</span></h1>
         <div class="badge-group">
           <button type="button" id="badgeAi" class="status-badge" onclick="openModal('modalApi')">AI 미연결</button>
           <button type="button" id="badgeSheet" class="status-badge" onclick="openModal('modalSheet')">시트 미연결</button>
@@ -2782,12 +2782,18 @@
         try { data = JSON.parse(text); } catch (e) {}
         if (!res.ok) {
           var errMsg = (data && data.error && data.error.message) ? data.error.message : ('HTTP ' + res.status);
-          // Auto-retry once without thinkingConfig if a model/route does not support thinkingBudget
-          if (res.status === 400 && payload && payload.generationConfig && payload.generationConfig.thinkingConfig &&
-              /thinking|unknown name/i.test(errMsg)) {
-            var safePayload = JSON.parse(JSON.stringify(payload));
-            delete safePayload.generationConfig.thinkingConfig;
-            return await fetchGeminiEndpoint(url, apiKey, safePayload);
+          // Auto-retry cleanly if fast-mode options (thinkingConfig or responseMimeType) cause HTTP 400
+          if (res.status === 400 && payload && payload.generationConfig) {
+            if (payload.generationConfig.thinkingConfig) {
+              var safePayload = JSON.parse(JSON.stringify(payload));
+              delete safePayload.generationConfig.thinkingConfig;
+              return await fetchGeminiEndpoint(url, apiKey, safePayload);
+            }
+            if (payload.generationConfig.responseMimeType) {
+              var safePayload2 = JSON.parse(JSON.stringify(payload));
+              delete safePayload2.generationConfig.responseMimeType;
+              return await fetchGeminiEndpoint(url, apiKey, safePayload2);
+            }
           }
           var err = new Error(errMsg);
           err.status = res.status;
@@ -2800,27 +2806,41 @@
         return { text: candidateText, raw: data };
       }
 
+      function formatFriendlyApiError(err) {
+        if (!err) return 'Gemini API 연결에 실패했습니다.';
+        var msg = String(err.message || '');
+        if (err.status === 429 || /quota|rate limit|resource_exhausted/i.test(msg)) {
+          return '무료 호출 한도를 잠시 초과했습니다(429). 30초~1분 뒤 다시 판독해 주세요. (' + msg + ')';
+        }
+        if (err.status === 503 || /high demand|overloaded|unavailable/i.test(msg)) {
+          return '구글 AI 서버가 일시적으로 혼잡합니다(503). 잠시 후 다시 시도해 주세요.';
+        }
+        return msg || 'Gemini API 연결에 실패했습니다.';
+      }
+
       async function callGeminiAPI(payload, onProgress, overrideKey, overrideModel) {
         var apiKey = (overrideKey != null ? overrideKey : state.apiKey).trim();
         var primaryModel = (overrideModel || state.model || 'gemini-flash-latest').trim();
         if (!apiKey) throw new Error('Gemini API 키가 설정되지 않았습니다.');
 
         var notify = typeof onProgress === 'function' ? onProgress : function () {};
+        var primaryError = null;
         var lastError = null;
 
-        // Stage 1: Primary model on standard generativelanguage.googleapis.com with 3 retries
-        var retryDelays = [1200, 2500, 4000];
+        // Stage 1: Primary model on standard generativelanguage.googleapis.com with up to 2 fast retries
+        var retryDelays = [1200, 2500];
         var primaryUrl = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(primaryModel) + ':generateContent';
 
         for (var attempt = 0; attempt <= retryDelays.length; attempt++) {
           try {
-            notify('Gemini API (' + primaryModel + ') 연결 중...' + (attempt > 0 ? ' (재시도 ' + attempt + '/3)' : ''));
+            notify('Gemini API (' + primaryModel + ') 연결 중...' + (attempt > 0 ? ' (재시도 ' + attempt + '/2)' : ''));
             var result = await fetchGeminiEndpoint(primaryUrl, apiKey, payload);
             return { text: result.text, usedModel: primaryModel, route: 'Gemini API' };
           } catch (err) {
+            if (!primaryError) primaryError = err;
             lastError = err;
             if (isTransientError(err.status, err.message) && attempt < retryDelays.length) {
-              notify('서버 일시 혼잡 감지 · ' + (retryDelays[attempt] / 1000).toFixed(1) + '초 후 자동 재시도 (' + (attempt + 1) + '/3)...');
+              notify('서버 일시 혼잡 감지 · ' + (retryDelays[attempt] / 1000).toFixed(1) + '초 후 자동 재시도 (' + (attempt + 1) + '/2)...');
               await sleep(retryDelays[attempt]);
               continue;
             }
@@ -2843,6 +2863,7 @@
         }
 
         // Stage 3: Agent Platform API (aiplatform.googleapis.com) backup route
+        // Skip misleading billing error overwrite if Stage 1/2 failed due to rate limit/overload/bad request
         var backupRoutes = [
           'https://aiplatform.googleapis.com/v1/publishers/google/models/' + encodeURIComponent(primaryModel) + ':generateContent',
           'https://aiplatform.googleapis.com/v1beta1/publishers/google/models/' + encodeURIComponent(primaryModel) + ':generateContent',
@@ -2851,15 +2872,23 @@
 
         for (var b = 0; b < backupRoutes.length; b++) {
           try {
-            notify('Agent Platform API 백업 경로 연결 시도 중 (' + (b + 1) + '/' + backupRoutes.length + ')...');
+            notify('백업 경로 연결 시도 중 (' + (b + 1) + '/' + backupRoutes.length + ')...');
             var bkRes = await fetchGeminiEndpoint(backupRoutes[b], apiKey, payload);
             return { text: bkRes.text, usedModel: primaryModel, route: 'Agent Platform API' };
           } catch (err3) {
+            var isBillingErr = /billing/i.test(String(err3 && err3.message || ''));
+            if (isBillingErr) {
+              // Stop trying further Vertex AI routes when billing is not enabled on this project
+              break;
+            }
             lastError = err3;
           }
         }
 
-        throw lastError || new Error('Gemini API 연결에 실패했습니다.');
+        var finalErr = primaryError || lastError;
+        var outErr = new Error(formatFriendlyApiError(finalErr));
+        outErr.status = finalErr && finalErr.status;
+        throw outErr;
       }
 
       /* ---------------- API Key Modal Actions ---------------- */
@@ -3088,7 +3117,7 @@
 
           var genConfig = {
             temperature: 0,
-            maxOutputTokens: 280,
+            maxOutputTokens: isPrecision ? 1024 : 360,
             responseMimeType: 'application/json'
           };
           if (!isPrecision) {
