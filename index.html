@@ -498,6 +498,49 @@
       font-size: 14px;
     }
 
+    .label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+      flex-wrap: wrap;
+    }
+
+    .label-row .label {
+      margin-bottom: 0;
+    }
+
+    .inline-check-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #334155;
+      cursor: pointer;
+      touch-action: manipulation;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    .inline-check-pill.checked {
+      border-color: #c7d7fe;
+      background: var(--primary-soft);
+      color: var(--primary);
+    }
+
+    .inline-check-pill input[type="checkbox"] {
+      width: 15px;
+      height: 15px;
+      margin: 0;
+      accent-color: var(--primary);
+    }
+
     .amount-unit {
       position: absolute;
       right: 13px;
@@ -1090,7 +1133,7 @@
     <!-- Header -->
     <header class="app-header">
       <div class="header-top">
-        <h1 class="app-title">법인카드 영수증 정리 <span class="ver-tag">v2.11</span></h1>
+        <h1 class="app-title">법인카드 영수증 정리 <span class="ver-tag">v2.12</span></h1>
         <div class="badge-group">
           <button type="button" id="badgeAi" class="status-badge" onclick="openModal('modalApi')">AI 미연결</button>
           <button type="button" id="badgeSheet" class="status-badge" onclick="openModal('modalSheet')">시트 미연결</button>
@@ -1206,7 +1249,13 @@
       </div>
 
       <div class="field">
-        <label class="label" for="inpAmount">합계 금액 (원) <span id="reqAmount" class="req">*</span></label>
+        <div class="label-row">
+          <label class="label" for="inpAmount">합계 금액 (원) <span id="reqAmount" class="req">*</span></label>
+          <label id="pillSkipAmount" class="inline-check-pill">
+            <input type="checkbox" id="chkSkipAmount" onchange="toggleSkipAmount(this.checked)" />
+            <span>금액 입력 안 함</span>
+          </label>
+        </div>
         <div class="amount-wrap">
           <input type="text" id="inpAmount" class="control" inputmode="numeric" placeholder="0" oninput="formatAmountInput(this)" />
           <span id="unitAmount" class="amount-unit">원</span>
@@ -1607,6 +1656,9 @@
         currentImageMime: 'image/jpeg',
         currentApprovalNo: '',
         currentTime: '',
+        skipAmount: false,
+        skipAmountManual: false,
+        lastKnownAmount: '',
         isSubmitting: false,
         activeDuplicateId: null
       };
@@ -1664,31 +1716,79 @@
         return isNoAmountRecord(r) ? '금액 미입력' : (formatNumber(r.amount) + '원');
       }
 
-      function updateAmountFieldForForklift() {
-        var merchantEl = document.getElementById('inpMerchant');
-        var memoEl = document.getElementById('inpMemo');
+      function applySkipAmountUI(skip, customNote) {
         var amtEl = document.getElementById('inpAmount');
+        var chkEl = document.getElementById('chkSkipAmount');
+        var pillEl = document.getElementById('pillSkipAmount');
         var reqEl = document.getElementById('reqAmount');
         var unitEl = document.getElementById('unitAmount');
         var noteEl = document.getElementById('noteAmount');
-        if (!amtEl) return false;
+        if (!amtEl) return;
 
-        var isForklift = isForkliftEntry(merchantEl ? merchantEl.value : '', memoEl ? memoEl.value : '');
-        if (isForklift) {
+        state.skipAmount = !!skip;
+        if (chkEl) chkEl.checked = state.skipAmount;
+        if (pillEl) {
+          if (state.skipAmount) pillEl.classList.add('checked');
+          else pillEl.classList.remove('checked');
+        }
+
+        if (state.skipAmount) {
+          var currentVal = parseAmount(amtEl.value);
+          if (currentVal > 0) state.lastKnownAmount = formatNumber(currentVal);
           amtEl.value = '';
           amtEl.disabled = true;
-          amtEl.placeholder = '금액 입력 안 함 (지게차)';
+          amtEl.placeholder = '금액 입력 안 함 선택됨';
           if (reqEl) reqEl.style.display = 'none';
           if (unitEl) unitEl.style.display = 'none';
-          if (noteEl) noteEl.textContent = '✓ 지게차 건은 금액을 입력하지 않고 바로 저장·전송됩니다.';
+          if (noteEl) {
+            noteEl.textContent = customNote || '✓ 금액 없이 저장·전송됩니다. (금액을 입력하려면 위 체크를 해제하세요)';
+          }
         } else {
           amtEl.disabled = false;
           amtEl.placeholder = '0';
           if (reqEl) reqEl.style.display = '';
           if (unitEl) unitEl.style.display = '';
-          if (noteEl) noteEl.textContent = '';
+          if (noteEl) {
+            noteEl.textContent = customNote || '';
+          }
         }
-        return isForklift;
+      }
+
+      window.toggleSkipAmount = function (checked) {
+        state.skipAmountManual = true;
+        var amtEl = document.getElementById('inpAmount');
+        if (checked) {
+          applySkipAmountUI(true, '✓ 금액 없이 저장·전송됩니다. (금액을 입력하려면 위 체크를 해제하세요)');
+        } else {
+          applySkipAmountUI(false, '');
+          if (amtEl) {
+            if (!amtEl.value && state.lastKnownAmount) {
+              amtEl.value = state.lastKnownAmount;
+            }
+            amtEl.focus();
+          }
+        }
+        clearSaveStatus();
+        refreshDuplicateBanner();
+      };
+
+      function syncForkliftAmountOnInput() {
+        if (state.skipAmountManual) return;
+        var merchantEl = document.getElementById('inpMerchant');
+        var memoEl = document.getElementById('inpMemo');
+        var amtEl = document.getElementById('inpAmount');
+        var isForklift = isForkliftEntry(merchantEl ? merchantEl.value : '', memoEl ? memoEl.value : '');
+        var curAmt = amtEl ? parseAmount(amtEl.value) : 0;
+
+        if (isForklift) {
+          if (curAmt > 0) {
+            applySkipAmountUI(false, '✓ 지게차 금액이 입력되어 있습니다. 금액 없이 저장하려면 위 [금액 입력 안 함]을 선택하세요.');
+          } else {
+            applySkipAmountUI(true, '✓ 지게차 건으로 금액 입력 안 함이 자동 선택되었습니다. (금액 입력 시 위 체크 해제)');
+          }
+        } else if (state.skipAmount) {
+          applySkipAmountUI(false, '');
+        }
       }
 
       function getTodayStr() {
@@ -2430,7 +2530,7 @@
               return {
                 record: r,
                 exact: true,
-                reason: '결제일시(' + cand.date + ' ' + candTime + ')·지게차 업체가 일치하는 동일한 내역입니다.'
+                reason: '결제일시(' + cand.date + ' ' + candTime + ')·가맹점/업체가 일치하는 동일한 내역입니다.'
               };
             }
             var sameProj = !cand.projectId || !r.projectId || cand.projectId === r.projectId;
@@ -2439,7 +2539,7 @@
               return {
                 record: r,
                 exact: false,
-                reason: '동일한 결제일자(' + cand.date + ')·프로젝트·지게차 업체·적요 내역이 이미 저장되어 있습니다.'
+                reason: '동일한 결제일자(' + cand.date + ')·프로젝트·가맹점/업체·적요 내역이 이미 저장되어 있습니다.'
               };
             }
             continue;
@@ -2472,11 +2572,11 @@
         var pay = state.payments.find(function (pm) { return pm.id === payId; });
         var merchant = document.getElementById('inpMerchant').value.trim();
         var memo = document.getElementById('inpMemo').value.trim();
-        var isForklift = isForkliftEntry(merchant, memo);
+        var skipAmt = !!state.skipAmount;
         return {
           date: document.getElementById('inpDate').value,
-          amount: isForklift ? 0 : parseAmount(document.getElementById('inpAmount').value),
-          noAmount: isForklift,
+          amount: skipAmt ? 0 : parseAmount(document.getElementById('inpAmount').value),
+          noAmount: skipAmt,
           projectId: document.getElementById('selProject').value,
           merchant: merchant,
           memo: memo,
@@ -3579,10 +3679,19 @@
         // 5. Memo first (needed together with merchant to detect forklift slips)
         document.getElementById('inpMemo').value = data.memo ? String(data.memo).trim() : '';
 
-        // 6. Amount (skip and lock amount field for forklift entries)
-        var isForkliftOcr = updateAmountFieldForForklift();
-        if (!isForkliftOcr) {
-          var amt = parseAmount(data.amount);
+        // 6. Amount (for forklift slips: keep editable if amount exists, auto-check skip if amount is absent)
+        state.skipAmountManual = false;
+        var amt = parseAmount(data.amount);
+        state.lastKnownAmount = amt > 0 ? formatNumber(amt) : '';
+        var isForkliftOcr = isForkliftEntry(document.getElementById('inpMerchant').value, document.getElementById('inpMemo').value);
+
+        if (isForkliftOcr && amt <= 0) {
+          applySkipAmountUI(true, '✓ 금액이 없는 지게차 영수증입니다. (금액을 직접 입력하려면 위 [금액 입력 안 함] 체크 해제)');
+        } else if (isForkliftOcr && amt > 0) {
+          applySkipAmountUI(false, '✓ 지게차 금액(' + formatNumber(amt) + '원)이 인식되었습니다. 금액 없이 저장하려면 위 [금액 입력 안 함]을 선택하세요.');
+          document.getElementById('inpAmount').value = formatNumber(amt);
+        } else {
+          applySkipAmountUI(false, '');
           document.getElementById('inpAmount').value = amt > 0 ? formatNumber(amt) : '';
         }
         state.currentApprovalNo = normalizeApprovalNo(data.approvalNo);
@@ -3602,6 +3711,7 @@
       window.formatAmountInput = function (el) {
         var digits = el.value.replace(/[^\d]/g, '');
         el.value = digits ? Number(digits).toLocaleString('ko-KR') : '';
+        state.lastKnownAmount = el.value;
       };
 
       window.resetForm = function () {
@@ -3618,7 +3728,9 @@
         document.getElementById('noteMerchant').textContent = '';
         state.currentApprovalNo = '';
         state.currentTime = '';
-        updateAmountFieldForForklift();
+        state.skipAmountManual = false;
+        state.lastKnownAmount = '';
+        applySkipAmountUI(false, '');
         document.getElementById('btnSubmitRecord').textContent = '지출 내역 저장 및 구글시트 전송';
         setStatusBox('saveStatusBox', '', '');
         refreshDuplicateBanner();
@@ -3647,14 +3759,14 @@
         var merchant = document.getElementById('inpMerchant').value.trim();
         var date = document.getElementById('inpDate').value;
         var memo = document.getElementById('inpMemo').value.trim();
-        var isForklift = isForkliftEntry(merchant, memo);
-        var amount = isForklift ? '' : parseAmount(document.getElementById('inpAmount').value);
+        var skipAmt = !!state.skipAmount;
+        var amount = skipAmt ? '' : parseAmount(document.getElementById('inpAmount').value);
 
         if (!projId) { showToast('프로젝트를 선택해 주세요.'); return; }
         if (!payId) { showToast('결제수단을 선택해 주세요.'); return; }
         if (!merchant) { showToast('가맹점명 / 공급업체를 입력해 주세요.'); return; }
         if (!date) { showToast('결제일자를 선택해 주세요.'); return; }
-        if (!isForklift && !amount) { showToast('합계 금액을 입력해 주세요.'); return; }
+        if (!skipAmt && !amount) { showToast('합계 금액을 입력하거나 [금액 입력 안 함]을 선택해 주세요.'); return; }
 
         var proj = state.projects.find(function (p) { return p.id === projId; });
         var pay = state.payments.find(function (pm) { return pm.id === payId; });
@@ -3667,8 +3779,8 @@
         if (!editId && !forceSave) {
           var dup = findDuplicateRecord({
             date: date,
-            amount: isForklift ? 0 : amount,
-            noAmount: isForklift,
+            amount: skipAmt ? 0 : amount,
+            noAmount: skipAmt,
             projectId: proj.id,
             merchant: merchant,
             memo: memo,
@@ -3701,7 +3813,7 @@
           time: state.currentTime || '',
           approvalNo: state.currentApprovalNo || '',
           amount: amount,
-          noAmount: isForklift,
+          noAmount: skipAmt,
           memo: memo,
           synced: false
         };
@@ -3749,8 +3861,14 @@
         document.getElementById('inpMerchant').value = r.merchant || '';
         document.getElementById('inpDate').value = r.date || getTodayStr();
         document.getElementById('inpMemo').value = r.memo || '';
-        if (!updateAmountFieldForForklift()) {
-          document.getElementById('inpAmount').value = Number(r.amount || 0) > 0 ? formatNumber(r.amount) : '';
+        var recNoAmt = isNoAmountRecord(r);
+        state.skipAmountManual = true;
+        state.lastKnownAmount = Number(r.amount || 0) > 0 ? formatNumber(r.amount) : '';
+        if (recNoAmt) {
+          applySkipAmountUI(true, '✓ 금액 미입력 내역입니다. 금액을 추가하려면 위 [금액 입력 안 함] 체크를 해제하세요.');
+        } else {
+          applySkipAmountUI(false, '');
+          document.getElementById('inpAmount').value = state.lastKnownAmount;
         }
         state.currentApprovalNo = r.approvalNo || '';
         state.currentTime = r.time || '';
@@ -3987,7 +4105,7 @@
           if (fEl) {
             var onFieldUpdate = function () {
               if (fid === 'inpMerchant' || fid === 'inpMemo') {
-                updateAmountFieldForForklift();
+                syncForkliftAmountOnInput();
               }
               clearSaveStatus();
               refreshDuplicateBanner();
