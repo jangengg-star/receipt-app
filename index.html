@@ -1,9 +1,11 @@
 <!DOCTYPE html>
-<html lang="ko"><head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="법인카드 영수증 정리" />
   <title>법인카드 영수증 정리</title>
   <style>
     :root {
@@ -17,6 +19,7 @@
       --navy-dark: #172554;
       --blue: #2563eb;
       --blue-soft: #eff6ff;
+      --blue-border: #bfdbfe;
       --green: #059669;
       --green-soft: #ecfdf5;
       --green-border: #a7f3d0;
@@ -30,7 +33,7 @@
       --radius-md: 12px;
       --radius-sm: 8px;
       --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06);
-      --shadow-md: 0 4px 14px rgba(15, 23, 42, 0.08);
+      --shadow-md: 0 6px 20px rgba(15, 23, 42, 0.08);
     }
 
     * {
@@ -71,12 +74,12 @@
       color: var(--text);
     }
 
-    /* Toast */
+    /* Toast Notification */
     .toast {
       position: fixed;
       top: 16px;
       left: 50%;
-      transform: translateX(-50%) translateY(-10px);
+      transform: translateX(-50%) translateY(-12px);
       z-index: 3000;
       background: #0f172a;
       color: #ffffff;
@@ -158,7 +161,7 @@
       border-color: var(--green-border);
     }
 
-    /* 2x3 Toolbar */
+    /* 2x3 Navigation Grid */
     .toolbar-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -203,7 +206,7 @@
       max-width: 540px;
       width: 100%;
       margin: 0 auto;
-      padding: 14px 14px 36px;
+      padding: 14px 14px 40px;
     }
 
     /* Cards */
@@ -258,7 +261,7 @@
       font-weight: 700;
       background: var(--blue-soft);
       color: var(--navy);
-      border: 1px solid #bfdbfe;
+      border: 1px solid var(--blue-border);
       white-space: nowrap;
     }
 
@@ -270,28 +273,7 @@
       padding: 4px 6px;
     }
 
-    /* Upload Zone */
-    .upload-zone {
-      border: 2px dashed var(--border);
-      border-radius: var(--radius-md);
-      background: #f8fafc;
-      padding: 18px 14px;
-      text-align: center;
-    }
-
-    .upload-title {
-      margin: 0 0 4px;
-      font-size: 14px;
-      font-weight: 800;
-      color: #1e293b;
-    }
-
-    .upload-sub {
-      margin: 0 0 14px;
-      font-size: 12px;
-      color: var(--muted);
-    }
-
+    /* Buttons */
     .btn-row-2 {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -340,6 +322,15 @@
       background: #f1f5f9;
     }
 
+    .btn-edit-soft {
+      background: var(--blue-soft);
+      color: var(--navy);
+      border: 1px solid var(--blue-border);
+    }
+    .btn-edit-soft:active {
+      background: #dbeafe;
+    }
+
     .btn-danger-soft {
       background: var(--red-soft);
       color: var(--red);
@@ -356,11 +347,39 @@
       border-radius: 10px;
     }
 
+    .btn-xs {
+      height: 30px;
+      padding: 0 10px;
+      font-size: 12px;
+      border-radius: 8px;
+    }
+
     .btn-full {
       width: 100%;
     }
 
-    /* Preview Box */
+    /* Upload & Preview */
+    .upload-zone {
+      border: 2px dashed var(--border);
+      border-radius: var(--radius-md);
+      background: #f8fafc;
+      padding: 18px 14px;
+      text-align: center;
+    }
+
+    .upload-title {
+      margin: 0 0 4px;
+      font-size: 14px;
+      font-weight: 800;
+      color: #1e293b;
+    }
+
+    .upload-sub {
+      margin: 0 0 14px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
     .preview-box {
       border: 1px solid var(--border);
       border-radius: var(--radius-md);
@@ -394,7 +413,7 @@
 
     .status-banner.info {
       background: var(--blue-soft);
-      border: 1px solid #bfdbfe;
+      border: 1px solid var(--blue-border);
       color: var(--navy);
     }
 
@@ -416,7 +435,7 @@
       color: #92400e;
     }
 
-    /* Form Fields */
+    /* Form Controls */
     .field {
       margin-bottom: 14px;
     }
@@ -454,6 +473,13 @@
     .form-control:focus {
       border-color: var(--blue);
       box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+
+    .form-control-sm {
+      height: 38px;
+      font-size: 14px;
+      padding: 0 10px;
+      border-radius: 10px;
     }
 
     .input-group .form-control {
@@ -524,7 +550,7 @@
     }
 
     .summary-label {
-      font-size: 12px;
+      font-size: 11.5px;
       color: #cbd5e1;
       font-weight: 700;
     }
@@ -536,15 +562,15 @@
     }
 
     .filter-row {
-      display: flex;
-      align-items: center;
+      display: grid;
+      grid-template-columns: 1fr auto;
       gap: 8px;
       margin-bottom: 12px;
     }
 
-    .filter-row select {
-      flex: 1;
+    .filter-row select, .filter-row input {
       height: 40px;
+      font-size: 13.5px;
     }
 
     .history-list {
@@ -595,6 +621,12 @@
       margin-top: 8px;
       padding-top: 8px;
       border-top: 1px solid var(--border-light);
+    }
+
+    .history-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
     }
 
     .sync-tag {
@@ -730,10 +762,6 @@
       color: #475569;
     }
 
-    .eye-btn:active {
-      background: #f1f5f9;
-    }
-
     .sub-card {
       background: #f8fafc;
       border: 1px solid var(--border-light);
@@ -744,7 +772,7 @@
 
     .sub-card-blue {
       background: var(--blue-soft);
-      border-color: #bfdbfe;
+      border-color: var(--blue-border);
     }
 
     .sub-card-amber {
@@ -752,6 +780,28 @@
       border-color: var(--amber-border);
     }
 
+    .hint-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .hint-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--blue-soft);
+      border: 1px solid var(--blue-border);
+      color: var(--navy);
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+
+    /* List Items & Inline Edit Box */
     .list-item {
       display: flex;
       align-items: center;
@@ -764,16 +814,44 @@
       margin-bottom: 8px;
     }
 
+    .list-item-main {
+      min-width: 0;
+      flex: 1;
+    }
+
     .list-item-title {
       font-size: 13px;
       font-weight: 800;
       color: var(--text);
+      word-break: break-word;
     }
 
     .list-item-sub {
       font-size: 11.5px;
       color: var(--muted);
       margin-top: 2px;
+    }
+
+    .list-item-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .inline-edit-box {
+      padding: 12px;
+      border-radius: 12px;
+      background: var(--blue-soft);
+      border: 1.5px solid #93c5fd;
+      margin-bottom: 8px;
+    }
+
+    .inline-edit-title {
+      font-size: 11.5px;
+      font-weight: 800;
+      color: var(--navy);
+      margin-bottom: 8px;
     }
 
     .code-box {
@@ -802,10 +880,7 @@
       resize: vertical;
     }
 
-    .hidden {
-      display: none !important;
-    }
-
+    .hidden { display: none !important; }
     .mt-2 { margin-top: 8px; }
     .mt-3 { margin-top: 12px; }
     .mb-2 { margin-bottom: 8px; }
@@ -823,34 +898,34 @@
       <div class="header-top">
         <h1 class="app-title">법인카드 영수증 정리</h1>
         <div class="badge-group">
-          <span id="badgeApi" class="status-pill">API 미설정</span>
+          <span id="badgeApi" class="status-pill">AI 미연결</span>
           <span id="badgeSheet" class="status-pill">시트 미연결</span>
         </div>
       </div>
 
       <div class="toolbar-grid">
         <button type="button" class="tool-btn" data-open-modal="modalProject">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
           <span>프로젝트</span>
         </button>
         <button type="button" class="tool-btn" data-open-modal="modalPayment">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
           <span>결제수단</span>
         </button>
         <button type="button" class="tool-btn" data-open-modal="modalSupplier">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"></path><path d="M5 21V7l8-4v18"></path><path d="M19 21V11l-6-4"></path><path d="M9 9h1"></path><path d="M9 13h1"></path><path d="M9 17h1"></path></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/><path d="M9 9h1"/><path d="M9 13h1"/><path d="M9 17h1"/></svg>
           <span>공급업체</span>
         </button>
         <button type="button" class="tool-btn" data-open-modal="modalApi">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"></path></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
           <span>API 키</span>
         </button>
         <button type="button" class="tool-btn highlight" data-open-modal="modalSheet">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"></path></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
           <span>구글시트</span>
         </button>
         <button type="button" class="tool-btn" data-open-modal="modalBackup">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
           <span>백업/복원</span>
         </button>
       </div>
@@ -860,47 +935,47 @@
   <!-- Main Workspace -->
   <main class="app-main">
 
-    <!-- CARD 1: Receipt Capture & AI OCR -->
+    <!-- STEP 1: Receipt Upload & AI OCR -->
     <section class="card">
       <div class="card-head">
         <div class="card-title-wrap">
           <span class="step-badge">1</span>
-          <h2 class="card-title">영수증 촬영 / 업로드</h2>
+          <h2 class="card-title">영수증 사진 촬영 / 업로드</h2>
         </div>
-        <span class="info-pill">자모 매칭 · 16자리 판독</span>
+        <span class="info-pill">AI 자동 판독</span>
       </div>
 
-      <input type="file" id="inputCamera" accept="image/*" capture="environment" class="hidden">
-      <input type="file" id="inputAlbum" accept="image/*" class="hidden">
+      <input type="file" id="inputCamera" accept="image/*" capture="environment" class="hidden" />
+      <input type="file" id="inputAlbum" accept="image/*" class="hidden" />
 
       <div id="uploadZone" class="upload-zone">
         <p class="upload-title">영수증 또는 거래명세서 사진을 올리세요</p>
-        <p class="upload-sub">손글씨 프로젝트 · 카드번호 16자리 · 공급업체 자동 추출</p>
+        <p class="upload-sub">가맹점 · 결제일자 · 합계금액 · 카드번호 16자리 자동 추출</p>
         <div class="btn-row-2">
           <button type="button" id="btnCamera" class="btn btn-navy">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
             <span>카메라 촬영</span>
           </button>
           <button type="button" id="btnAlbum" class="btn btn-outline">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
             <span>앨범에서 선택</span>
           </button>
         </div>
       </div>
 
       <div id="previewBox" class="preview-box hidden">
-        <img id="previewImg" class="preview-img" alt="영수증 미리보기">
+        <img id="previewImg" class="preview-img" alt="영수증 미리보기" />
         <div class="preview-footer">
           <div id="ocrStatus" class="status-banner info">사진이 준비되었습니다.</div>
           <div class="btn-row-2">
-            <button type="button" id="btnReanalyze" class="btn btn-outline btn-sm">다시 판독</button>
+            <button type="button" id="btnReanalyze" class="btn btn-navy btn-sm">AI 영수증 자동 판독</button>
             <button type="button" id="btnRemoveImg" class="btn btn-danger-soft btn-sm">사진 제거</button>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- CARD 2: Expense & Project Form -->
+    <!-- STEP 2: Expense & Project Form -->
     <section class="card">
       <div class="card-head">
         <div class="card-title-wrap">
@@ -935,7 +1010,7 @@
       <div class="field">
         <label class="field-label" for="inpMerchant">가맹점명 / 공급업체 <span class="req">*</span></label>
         <div class="input-group">
-          <input type="text" id="inpMerchant" list="supplierDatalist" class="form-control" placeholder="예: 광성기계, 대신화물(화성수촌)">
+          <input type="text" id="inpMerchant" list="supplierDatalist" class="form-control" placeholder="예: 광성기계, 대신화물(화성수촌)" />
           <datalist id="supplierDatalist"></datalist>
           <button type="button" id="btnQuickAddSupplier" class="inline-action-btn">+ 업체등록</button>
         </div>
@@ -943,42 +1018,42 @@
 
       <div class="field">
         <label class="field-label" for="inpDate">결제일자 <span class="req">*</span></label>
-        <input type="date" id="inpDate" class="form-control">
+        <input type="date" id="inpDate" class="form-control" />
       </div>
 
       <div class="field">
         <label class="field-label" for="inpAmount">합계 금액 (원) <span class="req">*</span></label>
         <div class="amount-wrap">
-          <input type="text" id="inpAmount" inputmode="numeric" class="form-control" placeholder="0">
+          <input type="text" id="inpAmount" inputmode="numeric" class="form-control" placeholder="0" />
           <span class="amount-unit">원</span>
         </div>
       </div>
 
       <div class="field">
         <label class="field-label" for="inpItems">품목 / 적요 (메모)</label>
-        <input type="text" id="inpItems" class="form-control" placeholder="예: 자재 매입, 식대, 운반비 등">
+        <input type="text" id="inpItems" class="form-control" placeholder="예: 탭가공, 식대, 자재비" />
       </div>
 
       <button type="button" id="btnSubmitExpense" class="btn btn-navy btn-full">지출 내역 저장 및 구글시트 전송</button>
     </section>
 
-    <!-- CARD 3: Recent Saved History -->
+    <!-- STEP 3: Saved Expense History -->
     <section class="card">
       <div class="card-head">
         <div class="card-title-wrap">
           <span class="step-badge">3</span>
-          <h2 class="card-title">최근 등록 내역</h2>
+          <h2 class="card-title">저장된 지출 내역 목록</h2>
         </div>
-        <button type="button" id="btnExportCsv" class="btn btn-outline btn-sm">CSV 내보내기</button>
+        <button type="button" id="btnExportCsv" class="btn btn-outline btn-sm">CSV 다운로드</button>
       </div>
 
       <div class="summary-bar">
         <div>
-          <div class="summary-label">등록 건수</div>
+          <div class="summary-label">조회 건수</div>
           <div id="sumCount" class="summary-val">0건</div>
         </div>
         <div style="text-align:right;">
-          <div class="summary-label">합계 금액</div>
+          <div id="sumTotalLabel" class="summary-label">합계 금액</div>
           <div id="sumTotal" class="summary-val">0원</div>
         </div>
       </div>
@@ -987,31 +1062,106 @@
         <select id="filterProject" class="form-control">
           <option value="">전체 프로젝트 보기</option>
         </select>
+        <input type="month" id="filterMonth" class="form-control" title="월별 필터" />
       </div>
 
       <div id="historyList" class="history-list"></div>
     </section>
   </main>
 
-  <!-- MODAL 1: Gemini API Settings -->
+  <!-- MODAL 1: Project Management (Full Edit Support & RZ26-001 Format) -->
+  <div id="modalProject" class="modal-backdrop">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3 class="modal-title">프로젝트 관리</h3>
+        <button type="button" class="modal-close" data-close-modal="modalProject" aria-label="닫기">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="sub-card">
+          <div class="hint-row">
+            <span class="field-label" style="margin:0;">새 프로젝트 추가 ([공사번호] 프로젝트명)</span>
+            <button type="button" id="btnFillNextCode" class="hint-chip" title="클릭하여 다음 공사번호 자동 입력">다음 번호: RZ26-004</button>
+          </div>
+          <div class="input-group mb-2">
+            <input type="text" id="inpNewProjCode" class="form-control" style="max-width:132px;text-transform:uppercase;" placeholder="예: RZ26-001" />
+            <input type="text" id="inpNewProjName" class="form-control" placeholder="프로젝트명 *" />
+          </div>
+          <button type="button" id="btnAddProject" class="btn btn-navy btn-full btn-sm">+ 프로젝트 추가</button>
+        </div>
+        <div id="listProjects"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: Payment Methods (Full CRUD) -->
+  <div id="modalPayment" class="modal-backdrop">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3 class="modal-title">결제수단 관리</h3>
+        <button type="button" class="modal-close" data-close-modal="modalPayment" aria-label="닫기">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="sub-card">
+          <div class="field-label">새 결제수단 추가</div>
+          <div class="field mb-2">
+            <select id="selNewPayType" class="form-control">
+              <option value="card">법인카드 (16자리)</option>
+              <option value="regular">정기결제</option>
+              <option value="cash">현금</option>
+            </select>
+          </div>
+          <div class="field mb-2">
+            <input type="text" id="inpNewPayName" class="form-control" placeholder="별칭 (예: 하나 법인카드 4289)" />
+          </div>
+          <div id="wrapNewCardNum" class="field mb-2">
+            <input type="text" id="inpNewPayCardNum" class="form-control" placeholder="0000-0000-0000-0000" maxlength="19" />
+          </div>
+          <button type="button" id="btnAddPayment" class="btn btn-navy btn-full btn-sm">+ 결제수단 추가</button>
+        </div>
+        <div id="listPayments"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: Suppliers (Full CRUD) -->
+  <div id="modalSupplier" class="modal-backdrop">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3 class="modal-title">공급업체 관리</h3>
+        <button type="button" class="modal-close" data-close-modal="modalSupplier" aria-label="닫기">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="sub-card">
+          <div class="field-label">새 공급업체 등록</div>
+          <div class="input-group">
+            <input type="text" id="inpNewSupplier" class="form-control" placeholder="공급업체명 (예: 광성기계)" />
+            <button type="button" id="btnAddSupplier" class="inline-action-btn" style="background:#1e3a8a;color:#fff;border-color:#1e3a8a;">추가</button>
+          </div>
+        </div>
+        <div id="listSuppliers"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 4: Gemini API Key & Model Settings -->
   <div id="modalApi" class="modal-backdrop">
     <div class="modal-sheet">
       <div class="modal-header">
         <h3 class="modal-title">Gemini API 키 및 모델 설정</h3>
-        <button type="button" class="modal-close" data-close-modal="modalApi" aria-label="닫기">✕</button>
+        <button type="button" class="modal-close" data-close-modal="modalApi" aria-label="닫기">×</button>
       </div>
       <div class="modal-body">
         <p class="modal-desc">
-          Google AI Studio에서 발급한 <strong>AQ....</strong> 및 <strong>AIza...</strong> 키를 공식 <strong>X-goog-api-key</strong> 헤더 방식으로 표준 Gemini API에 직접 연결합니다.
+          Google AI Studio에서 발급한 <strong>AQ.</strong> 및 <strong>AIza...</strong> 키 모두 공식 <strong>X-goog-api-key</strong> 헤더 방식으로 표준 Gemini API에 직접 연결됩니다.
         </p>
 
         <div class="field">
           <label class="field-label" for="inpApiKey">API Key</label>
           <div class="input-group">
             <div class="password-wrap">
-              <input type="password" id="inpApiKey" class="form-control" placeholder="AQ.... 또는 AIza..." autocomplete="off">
+              <input type="password" id="inpApiKey" class="form-control" placeholder="AQ.... 또는 AIza..." autocomplete="off" />
               <button type="button" id="btnToggleApiEye" class="eye-btn" title="키 표시/숨김">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
               </button>
             </div>
             <button type="button" id="btnCopyApiKey" class="inline-action-btn">복사</button>
@@ -1025,14 +1175,13 @@
             <option value="gemini-flash-lite-latest">gemini-flash-lite-latest</option>
             <option value="gemini-2.5-flash">gemini-2.5-flash</option>
             <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite</option>
-            <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite</option>
           </select>
         </div>
 
         <div id="apiStatusBox" class="status-banner hidden"></div>
 
         <div class="btn-row-2 mb-2">
-          <button type="button" id="btnSaveApi" class="btn btn-blue">저장</button>
+          <button type="button" id="btnSaveApi" class="btn btn-navy">저장</button>
           <button type="button" id="btnTestApi" class="btn btn-outline">API 연결 테스트</button>
         </div>
         <button type="button" id="btnDeleteApi" class="btn btn-danger-soft btn-full btn-sm">API 키 삭제</button>
@@ -1040,115 +1189,44 @@
     </div>
   </div>
 
-  <!-- MODAL 2: Google Sheets & Shortcuts Self-Export -->
+  <!-- MODAL 5: Google Sheets Integration -->
   <div id="modalSheet" class="modal-backdrop">
     <div class="modal-sheet">
       <div class="modal-header">
-        <h3 class="modal-title">구글시트 연동 및 단축어 영구 저장</h3>
-        <button type="button" class="modal-close" data-close-modal="modalSheet" aria-label="닫기">✕</button>
+        <h3 class="modal-title">구글시트 연동 설정</h3>
+        <button type="button" class="modal-close" data-close-modal="modalSheet" aria-label="닫기">×</button>
       </div>
       <div class="modal-body">
         <div class="field">
           <label class="field-label" for="inpSheetUrl">Apps Script 웹 앱 URL</label>
-          <input type="url" id="inpSheetUrl" class="form-control" placeholder="https://script.google.com/macros/s/.../exec">
+          <input type="url" id="inpSheetUrl" class="form-control" placeholder="https://script.google.com/macros/s/.../exec" />
         </div>
 
         <div id="sheetStatusBox" class="status-banner hidden"></div>
 
         <div class="btn-row-2 mb-3">
-          <button type="button" id="btnTestSaveSheet" class="btn btn-blue btn-sm">연결 테스트 및 저장</button>
+          <button type="button" id="btnTestSaveSheet" class="btn btn-navy btn-sm">연결 테스트 및 저장</button>
           <button type="button" id="btnDisconnectSheet" class="btn btn-danger-soft btn-sm">연결 해제</button>
-        </div>
-
-        <div class="sub-card sub-card-blue">
-          <div style="font-size:13px;font-weight:800;color:#1e3a8a;margin-bottom:4px;">아이폰 단축어 영구 설정 내장 복사</div>
-          <p class="modal-desc" style="margin-bottom:10px;">
-            현재 저장된 API 키, 모델, 구글시트 URL, 프로젝트·결제수단·공급업체 목록을 HTML 내부에 안전하게 포함해 복사합니다.
-          </p>
-          <button type="button" id="btnCopyEmbeddedHtml" class="btn btn-navy btn-full btn-sm">내 구글시트·API 설정 포함 HTML 복사</button>
         </div>
 
         <div class="sub-card sub-card-amber">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-            <span style="font-size:12.5px;font-weight:800;color:#92400e;">Apps Script 샘플 코드 (JSONP 지원)</span>
+            <span style="font-size:12.5px;font-weight:800;color:#92400e;">Apps Script 예제 코드 (JSONP 지원)</span>
             <button type="button" id="btnToggleAppsScript" class="link-btn" style="color:#92400e;">코드 보기</button>
           </div>
           <div id="appsScriptWrap" class="hidden">
-            <textarea id="txtAppsScript" class="code-box" readonly=""></textarea>
-            <button type="button" id="btnCopyAppsScript" class="btn btn-outline btn-full btn-sm mt-2">Apps Script 코드 복사</button>
+            <textarea id="txtAppsScript" class="code-box" readonly></textarea>
           </div>
+          <button type="button" id="btnCopyAppsScript" class="btn btn-outline btn-full btn-sm mt-2">Apps Script 예제 코드 복사</button>
         </div>
-      </div>
-    </div>
-  </div>
 
-  <!-- MODAL 3: Project Management -->
-  <div id="modalProject" class="modal-backdrop">
-    <div class="modal-sheet">
-      <div class="modal-header">
-        <h3 class="modal-title">프로젝트 관리</h3>
-        <button type="button" class="modal-close" data-close-modal="modalProject" aria-label="닫기">✕</button>
-      </div>
-      <div class="modal-body">
-        <div class="sub-card">
-          <div class="field-label">새 프로젝트 추가 ([공사번호] 프로젝트명)</div>
-          <div class="input-group mb-2">
-            <input type="text" id="inpNewProjCode" class="form-control" style="max-width:120px;" placeholder="공사번호">
-            <input type="text" id="inpNewProjName" class="form-control" placeholder="프로젝트명 *">
-          </div>
-          <button type="button" id="btnAddProject" class="btn btn-navy btn-full btn-sm">+ 프로젝트 추가</button>
+        <div class="sub-card sub-card-blue">
+          <div style="font-size:13px;font-weight:800;color:#1e3a8a;margin-bottom:4px;">단축어용 설정 내장 HTML 복사 (선택)</div>
+          <p class="modal-desc" style="margin-bottom:10px;">
+            GitHub Pages 대신 아이폰 단축어로 오프라인 실행할 때만 사용하세요. (공개 저장소에는 올리지 마세요.)
+          </p>
+          <button type="button" id="btnCopyEmbeddedHtml" class="btn btn-outline btn-full btn-sm">내 구글시트·API 설정 포함 HTML 복사</button>
         </div>
-        <div id="listProjects"></div>
-      </div>
-    </div>
-  </div>
-
-  <!-- MODAL 4: Payment Methods -->
-  <div id="modalPayment" class="modal-backdrop">
-    <div class="modal-sheet">
-      <div class="modal-header">
-        <h3 class="modal-title">결제수단 관리</h3>
-        <button type="button" class="modal-close" data-close-modal="modalPayment" aria-label="닫기">✕</button>
-      </div>
-      <div class="modal-body">
-        <div class="sub-card">
-          <div class="field-label">새 결제수단 추가</div>
-          <div class="field mb-2">
-            <select id="selNewPayType" class="form-control">
-              <option value="card">법인카드 16자리</option>
-              <option value="regular">정기결제</option>
-              <option value="cash">현금</option>
-            </select>
-          </div>
-          <div class="field mb-2">
-            <input type="text" id="inpNewPayName" class="form-control" placeholder="별칭 (예: 하나 법인카드 4289)">
-          </div>
-          <div id="wrapNewCardNum" class="field mb-2">
-            <input type="text" id="inpNewPayCardNum" class="form-control" placeholder="0000-0000-0000-0000" maxlength="19">
-          </div>
-          <button type="button" id="btnAddPayment" class="btn btn-navy btn-full btn-sm">+ 결제수단 추가</button>
-        </div>
-        <div id="listPayments"></div>
-      </div>
-    </div>
-  </div>
-
-  <!-- MODAL 5: Suppliers -->
-  <div id="modalSupplier" class="modal-backdrop">
-    <div class="modal-sheet">
-      <div class="modal-header">
-        <h3 class="modal-title">공급업체 관리</h3>
-        <button type="button" class="modal-close" data-close-modal="modalSupplier" aria-label="닫기">✕</button>
-      </div>
-      <div class="modal-body">
-        <div class="sub-card">
-          <div class="field-label">새 공급업체 등록</div>
-          <div class="input-group">
-            <input type="text" id="inpNewSupplier" class="form-control" placeholder="공급업체명 (예: 광성기계)">
-            <button type="button" id="btnAddSupplier" class="inline-action-btn" style="background:#1e3a8a;color:#fff;border-color:#1e3a8a;">추가</button>
-          </div>
-        </div>
-        <div id="listSuppliers"></div>
       </div>
     </div>
   </div>
@@ -1158,18 +1236,18 @@
     <div class="modal-sheet">
       <div class="modal-header">
         <h3 class="modal-title">백업 / 복원</h3>
-        <button type="button" class="modal-close" data-close-modal="modalBackup" aria-label="닫기">✕</button>
+        <button type="button" class="modal-close" data-close-modal="modalBackup" aria-label="닫기">×</button>
       </div>
       <div class="modal-body">
         <div class="btn-row-2 mb-2">
-          <button type="button" id="btnExportJsonFile" class="btn btn-navy btn-sm">JSON 파일 저장</button>
-          <button type="button" id="btnImportJsonFile" class="btn btn-outline btn-sm">JSON 파일 불러오기</button>
+          <button type="button" id="btnExportJsonFile" class="btn btn-navy btn-sm">JSON 백업 저장</button>
+          <button type="button" id="btnImportJsonFile" class="btn btn-outline btn-sm">JSON 파일 복원</button>
         </div>
-        <input type="file" id="inpJsonFile" accept=".json,application/json" class="hidden">
+        <input type="file" id="inpJsonFile" accept=".json,application/json" class="hidden" />
 
         <div class="field mt-3">
           <label class="field-label" for="txtBackupJson">백업 JSON 텍스트 (복사 / 붙여넣기 복원)</label>
-          <textarea id="txtBackupJson" class="textarea-box" placeholder="백업 JSON을 복사하거나 여기에 붙여넣은 뒤 복원하세요."></textarea>
+          <textarea id="txtBackupJson" class="textarea-box" placeholder="JSON 텍스트를 복사하거나 여기에 붙여넣은 뒤 복원하세요."></textarea>
         </div>
 
         <div class="btn-row-2 mb-3">
@@ -1177,22 +1255,22 @@
           <button type="button" id="btnRestoreJsonText" class="btn btn-blue btn-sm">텍스트로 복원</button>
         </div>
 
-        <button type="button" id="btnBackupCsv" class="btn btn-outline btn-full btn-sm">등록 내역 엑셀(CSV) 내보내기</button>
+        <button type="button" id="btnBackupCsv" class="btn btn-outline btn-full btn-sm">저장된 영수증 CSV 다운로드</button>
       </div>
     </div>
   </div>
 
-  <!-- MODAL 7: Manual Copy Fallback (When iOS WebView blocks clipboard) -->
+  <!-- MODAL 7: Manual Copy Fallback -->
   <div id="modalManualCopy" class="modal-backdrop">
     <div class="modal-sheet">
       <div class="modal-header">
         <h3 class="modal-title">수동 복사 안내</h3>
-        <button type="button" class="modal-close" data-close-modal="modalManualCopy" aria-label="닫기">✕</button>
+        <button type="button" class="modal-close" data-close-modal="modalManualCopy" aria-label="닫기">×</button>
       </div>
       <div class="modal-body">
         <p class="modal-desc">자동 복사가 제한된 환경입니다. 아래 텍스트를 길게 눌러 <strong>전체 선택 → 복사</strong>해 주세요.</p>
-        <textarea id="txtManualCopy" class="code-box" style="height:220px;" readonly=""></textarea>
-        <button type="button" id="btnSelectManualCopy" class="btn btn-blue btn-full btn-sm mt-2">전체 선택</button>
+        <textarea id="txtManualCopy" class="code-box" style="height:200px;" readonly></textarea>
+        <button type="button" id="btnSelectManualCopy" class="btn btn-navy btn-full btn-sm mt-2">전체 선택</button>
       </div>
     </div>
   </div>
@@ -1202,12 +1280,12 @@
       'use strict';
 
       // =========================================================================
-      // 1. Embedded Config Snapshot (Safely replaced during Self-Export)
+      // 1. Optional Embedded Config Placeholder (Always empty for public GitHub)
       // =========================================================================
-      var EMBEDDED_CONFIG = /*__CONFIG_START__*/{"apiKey":"","model":"gemini-flash-latest","sheetUrl":"","projects":[{"id":"p1","code":"PJ-2601","name":"노벨리스코리아 인고트 비상투입장치"},{"id":"p2","code":"PJ-2602","name":"현대차(울산) NLP 보온로"},{"id":"p3","code":"PJ-2603","name":"도막박리실 설비 개보수"}],"cards":[{"id":"c1","type":"card","name":"하나 법인카드 4289","cardNumber":"4289-0900-0000-4051"},{"id":"c2","type":"regular","name":"정기결제(월말정산)","cardNumber":""},{"id":"c3","type":"cash","name":"현금/계좌이체","cardNumber":""}],"suppliers":["광성기계","대신화물(화성수촌)","경동정기화물","신흥금속볼트"],"history":[]}/*__CONFIG_END__*/;
+      var EMBEDDED_CONFIG = /*__CONFIG_START__*/{}/*__CONFIG_END__*/;
 
       // =========================================================================
-      // 2. Safe Storage Wrapper (Zero SecurityError in iOS Shortcuts WebView)
+      // 2. Safe localStorage Wrapper (Never crashes in restricted WebViews)
       // =========================================================================
       var memStore = {};
       var safeStorage = {
@@ -1255,10 +1333,11 @@
         'gemini-2.0-flash'
       ];
 
+      // Default projects using RZ26-001 format (used only if storage is empty)
       var DEFAULT_PROJECTS = [
-        { id: 'p1', code: 'PJ-2601', name: '노벨리스코리아 인고트 비상투입장치' },
-        { id: 'p2', code: 'PJ-2602', name: '현대차(울산) NLP 보온로' },
-        { id: 'p3', code: 'PJ-2603', name: '도막박리실 설비 개보수' }
+        { id: 'p1', code: 'RZ26-001', name: '노벨리스코리아 인고트 비상투입장치' },
+        { id: 'p2', code: 'RZ26-002', name: '현대차(울산) NLP 보온로' },
+        { id: 'p3', code: 'RZ26-003', name: '도막박리실 설비 개보수' }
       ];
 
       var DEFAULT_CARDS = [
@@ -1283,11 +1362,14 @@
         suppliers: [],
         history: [],
         currentBase64: '',
-        pristineHtml: ''
+        pristineHtml: '',
+        editingProjectId: null,
+        editingCardId: null,
+        editingSupplierIdx: null
       };
 
       // =========================================================================
-      // 3. Utilities
+      // 3. Utility Helpers
       // =========================================================================
       function $(id) {
         return document.getElementById(id);
@@ -1320,10 +1402,7 @@
 
       function getToday() {
         var d = new Date();
-        var y = d.getFullYear();
-        var m = String(d.getMonth() + 1).padStart(2, '0');
-        var day = String(d.getDate()).padStart(2, '0');
-        return y + '-' + m + '-' + day;
+        return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
       }
 
       function parseAmount(val) {
@@ -1345,6 +1424,60 @@
           parts.push(digits.slice(i, i + 4));
         }
         return parts.join('-');
+      }
+
+      function normalizeProjectCode(raw) {
+        return String(raw || '').trim().toUpperCase();
+      }
+
+      function formatProjectLabel(p) {
+        if (!p) return '';
+        return p.code ? ('[' + p.code + '] ' + p.name) : p.name;
+      }
+
+      // Parse backward-compatible plain strings like "[PJ-2601] 프로젝트명" into { id, code, name }
+      function normalizeProjectsArray(arr) {
+        if (!Array.isArray(arr)) return [];
+        return arr.map(function (item, idx) {
+          if (typeof item === 'string') {
+            var trimmed = item.trim();
+            var match = trimmed.match(/^\[([^\]]+)\]\s*(.*)$/);
+            if (match) {
+              return {
+                id: 'p_migrated_' + idx + '_' + Date.now(),
+                code: normalizeProjectCode(match[1]),
+                name: match[2].trim() || trimmed
+              };
+            }
+            return {
+              id: 'p_migrated_' + idx + '_' + Date.now(),
+              code: '',
+              name: trimmed
+            };
+          }
+          if (item && typeof item === 'object') {
+            return {
+              id: item.id || ('p_' + idx + '_' + Date.now()),
+              code: normalizeProjectCode(item.code || ''),
+              name: String(item.name || '').trim()
+            };
+          }
+          return null;
+        }).filter(function (x) { return x && x.name; });
+      }
+
+      // Compute next sequential RZ26-XXX code based on existing projects
+      function getNextRzCode() {
+        var maxNum = 0;
+        for (var i = 0; i < state.projects.length; i++) {
+          var code = String(state.projects[i].code || '').toUpperCase();
+          var m = code.match(/^RZ26-(\d+)$/);
+          if (m) {
+            var num = parseInt(m[1], 10);
+            if (num > maxNum) maxNum = num;
+          }
+        }
+        return 'RZ26-' + String(maxNum + 1).padStart(3, '0');
       }
 
       function copyText(text, showManualOnFail) {
@@ -1388,100 +1521,14 @@
       }
 
       // =========================================================================
-      // 4. Korean Jamo / Chosung Fuzzy Matching & 16-Digit Card Match Rate
+      // 4. Card 16-Digit / Last-4-Digit Matching & Fuzzy Vendor Matching
       // =========================================================================
-      var CHO = ['ㄱ','ㄲ','ㄴ','ㄷ','ㄸ','ㄹ','ㅁ','ㅂ','ㅃ','ㅅ','ㅆ','ㅇ','ㅈ','ㅉ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
-      var JUNG = ['ㅏ','ㅐ','ㅑ','ㅒ','ㅓ','ㅔ','ㅕ','ㅖ','ㅗ','ㅘ','ㅙ','ㅚ','ㅛ','ㅜ','ㅝ','ㅞ','ㅟ','ㅠ','ㅡ','ㅢ','ㅣ'];
-      var JONG = ['','ㄱ','ㄲ','ㄳ','ㄴ','ㄵ','ㄶ','ㄷ','ㄹ','ㄺ','ㄻ','ㄼ','ㄽ','ㄾ','ㄿ','ㅀ','ㅁ','ㅂ','ㅄ','ㅅ','ㅆ','ㅇ','ㅈ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
-
-      function toJamo(str) {
-        var s = String(str || '').replace(/\s+/g, '').toLowerCase();
-        var out = '';
-        for (var i = 0; i < s.length; i++) {
-          var code = s.charCodeAt(i);
-          if (code >= 0xAC00 && code <= 0xD7A3) {
-            var idx = code - 0xAC00;
-            out += CHO[Math.floor(idx / 588)] + JUNG[Math.floor((idx % 588) / 28)] + JONG[idx % 28];
-          } else {
-            out += s[i];
-          }
-        }
-        return out;
-      }
-
-      function toChosung(str) {
-        var s = String(str || '').replace(/\s+/g, '').toLowerCase();
-        var out = '';
-        for (var i = 0; i < s.length; i++) {
-          var code = s.charCodeAt(i);
-          if (code >= 0xAC00 && code <= 0xD7A3) {
-            out += CHO[Math.floor((code - 0xAC00) / 588)];
-          } else {
-            out += s[i];
-          }
-        }
-        return out;
-      }
-
-      function levenshtein(a, b) {
-        var m = a.length, n = b.length;
-        if (!m) return n;
-        if (!n) return m;
-        var dp = [];
-        for (var i = 0; i <= m; i++) {
-          dp[i] = [i];
-        }
-        for (var j = 0; j <= n; j++) {
-          dp[0][j] = j;
-        }
-        for (var i2 = 1; i2 <= m; i2++) {
-          for (var j2 = 1; j2 <= n; j2++) {
-            dp[i2][j2] = Math.min(
-              dp[i2 - 1][j2] + 1,
-              dp[i2][j2 - 1] + 1,
-              dp[i2 - 1][j2 - 1] + (a[i2 - 1] === b[j2 - 1] ? 0 : 1)
-            );
-          }
-        }
-        return dp[m][n];
-      }
-
-      function matchKoreanJamo(query, candidates) {
-        var q = String(query || '').trim();
-        if (!q || !candidates || !candidates.length) return { item: null, score: 0 };
-        var qJamo = toJamo(q);
-        var qCho = toChosung(q);
-        var best = null;
-        var bestScore = 0;
-
-        for (var i = 0; i < candidates.length; i++) {
-          var text = typeof candidates[i] === 'string' ? candidates[i] : candidates[i].text;
-          var tJamo = toJamo(text);
-          var tCho = toChosung(text);
-          var score = 0;
-
-          if (text.replace(/\s+/g, '').toLowerCase() === q.replace(/\s+/g, '').toLowerCase()) {
-            score = 1.0;
-          } else if (tJamo.indexOf(qJamo) !== -1 || qJamo.indexOf(tJamo) !== -1) {
-            score = 0.85;
-          } else {
-            var maxL = Math.max(qJamo.length, tJamo.length);
-            var jamoSim = maxL ? (1 - levenshtein(qJamo, tJamo) / maxL) : 0;
-            var choBonus = (qCho.length >= 2 && tCho.indexOf(qCho) !== -1) ? 0.2 : 0;
-            score = Math.min(0.99, jamoSim + choBonus);
-          }
-
-          if (score > bestScore) {
-            bestScore = score;
-            best = candidates[i];
-          }
-        }
-        return { item: best, score: bestScore };
-      }
-
-      function matchCard16Digits(ocrCardRaw) {
+      function matchCardDigits(ocrCardRaw) {
         var raw = String(ocrCardRaw || '').replace(/[^\d*xX]/g, '').toUpperCase();
         if (!raw) return { card: null, rate: 0, matched: 0, total: 0 };
+
+        var rawDigitsOnly = raw.replace(/[^\d]/g, '');
+        var rawLast4 = rawDigitsOnly.length >= 4 ? rawDigitsOnly.slice(-4) : '';
         var bestCard = null;
         var bestRate = 0;
         var bestMatched = 0;
@@ -1491,7 +1538,8 @@
           var c = state.cards[i];
           if (c.type !== 'card' || !c.cardNumber) continue;
           var saved = String(c.cardNumber).replace(/[^\d*xX]/g, '').toUpperCase();
-          if (!saved) continue;
+          var savedDigitsOnly = saved.replace(/[^\d]/g, '');
+          var savedLast4 = savedDigitsOnly.length >= 4 ? savedDigitsOnly.slice(-4) : '';
 
           var len = Math.min(raw.length, saved.length);
           var matched = 0;
@@ -1502,21 +1550,26 @@
               if (raw[k] === saved[k]) matched++;
             }
           }
-          if (comparable >= 4) {
-            var rate = matched / comparable;
-            if (rate > bestRate || (rate === bestRate && matched > bestMatched)) {
-              bestRate = rate;
-              bestMatched = matched;
-              bestTotal = comparable;
-              bestCard = c;
-            }
+
+          var rate = comparable >= 4 ? (matched / comparable) : 0;
+          if (rawLast4 && savedLast4 && rawLast4 === savedLast4 && rate < 0.85) {
+            rate = 0.85;
+            matched = 4;
+            comparable = 4;
+          }
+
+          if (rate > bestRate || (rate === bestRate && matched > bestMatched)) {
+            bestRate = rate;
+            bestMatched = matched;
+            bestTotal = comparable;
+            bestCard = c;
           }
         }
         return { card: bestCard, rate: bestRate, matched: bestMatched, total: bestTotal };
       }
 
       // =========================================================================
-      // 5. State Load & Persist
+      // 5. State Persistence
       // =========================================================================
       function safeJsonParse(str, fallback) {
         if (!str) return fallback;
@@ -1534,8 +1587,14 @@
         state.model = safeStorage.get(KEYS.MODEL) || emb.model || 'gemini-flash-latest';
         state.sheetUrl = safeStorage.get(KEYS.SHEET_URL) || emb.sheetUrl || '';
 
-        var p = safeJsonParse(safeStorage.get(KEYS.PROJECTS), null);
-        state.projects = (Array.isArray(p) && p.length) ? p : (Array.isArray(emb.projects) && emb.projects.length ? emb.projects : DEFAULT_PROJECTS.slice());
+        var rawProj = safeJsonParse(safeStorage.get(KEYS.PROJECTS), null);
+        var normProj = normalizeProjectsArray(rawProj);
+        if (normProj.length) {
+          state.projects = normProj;
+        } else {
+          var embProj = normalizeProjectsArray(emb.projects);
+          state.projects = embProj.length ? embProj : DEFAULT_PROJECTS.slice();
+        }
 
         var c = safeJsonParse(safeStorage.get(KEYS.CARDS), null);
         state.cards = (Array.isArray(c) && c.length) ? c : (Array.isArray(emb.cards) && emb.cards.length ? emb.cards : DEFAULT_CARDS.slice());
@@ -1569,7 +1628,7 @@
         var bApi = $('badgeApi');
         var bSheet = $('badgeSheet');
         if (bApi) {
-          bApi.textContent = state.apiKey ? 'AI 활성' : 'API 미설정';
+          bApi.textContent = state.apiKey ? 'AI 활성' : 'AI 미연결';
           bApi.className = state.apiKey ? 'status-pill active' : 'status-pill';
         }
         if (bSheet) {
@@ -1614,9 +1673,7 @@
         var expectJson = !!options.expectJson;
         var onStatus = typeof options.onStatus === 'function' ? options.onStatus : function () {};
 
-        if (!apiKey) {
-          throw new Error('API 키가 입력되지 않았습니다.');
-        }
+        if (!apiKey) throw new Error('API 키가 입력되지 않았습니다.');
 
         var parts = [{ text: promptText }];
         if (base64Jpeg) {
@@ -1634,7 +1691,7 @@
         var lastError = null;
         var retryDelays = [1200, 2500, 4000];
 
-        // STAGE 1: Standard Gemini API + up to 3 retries on 503/high demand
+        // Stage 1: Standard Gemini API + up to 3 automatic retries on 503/high demand
         var stage1Url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent';
         onStatus('Gemini API 연결 중... (' + model + ')');
 
@@ -1653,7 +1710,7 @@
           }
         }
 
-        // STAGE 2: Fallback models on generativelanguage.googleapis.com (without changing dropdown)
+        // Stage 2: Automatic fallback across standard models (without mutating dropdown)
         for (var i = 0; i < FALLBACK_MODELS.length; i++) {
           var fbModel = FALLBACK_MODELS[i];
           if (fbModel === model) continue;
@@ -1667,7 +1724,7 @@
           }
         }
 
-        // STAGE 3: Agent Platform API backup endpoints (v1 & v1beta1)
+        // Stage 3: Backup fallback to aiplatform.googleapis.com (v1 & v1beta1)
         var versions = ['v1', 'v1beta1'];
         for (var v = 0; v < versions.length; v++) {
           for (var m = 0; m < AGENT_PLATFORM_MODELS.length; m++) {
@@ -1697,7 +1754,7 @@
             var img = new Image();
             img.onerror = function () { reject(new Error('이미지 로드 실패')); };
             img.onload = function () {
-              var maxDim = 1400;
+              var maxDim = 1280;
               var w = img.width;
               var h = img.height;
               if (w > maxDim || h > maxDim) {
@@ -1716,7 +1773,7 @@
               ctx.fillStyle = '#ffffff';
               ctx.fillRect(0, 0, w, h);
               ctx.drawImage(img, 0, 0, w, h);
-              resolve(canvas.toDataURL('image/jpeg', 0.82));
+              resolve(canvas.toDataURL('image/jpeg', 0.8));
             };
             img.src = ev.target.result;
           };
@@ -1759,13 +1816,12 @@
 
         setBanner('ocrStatus', 'info', 'AI가 영수증을 분석 중입니다...');
 
-        var prompt = '한국 법인카드 영수증/거래명세서 이미지를 분석하여 반드시 아래 키를 포함한 순수 JSON 객체만 반환하세요.\n' +
+        var prompt = '한국 법인카드 영수증 또는 거래명세서 이미지를 분석하여 반드시 아래 키를 포함한 순수 JSON 객체만 반환하세요.\n' +
           '{\n' +
-          '  "date": "YYYY-MM-DD 형식의 결제일자 (없으면 오늘 날짜)",\n' +
           '  "merchant": "가맹점명 또는 공급업체명",\n' +
+          '  "date": "YYYY-MM-DD 형식의 결제일자 (없으면 오늘 날짜)",\n' +
           '  "amount": 0,\n' +
-          '  "cardNumber": "인쇄된 카드번호 16자리 또는 마스킹된 숫자 (예: 4289-09**-****-4051, 없으면 빈 문자열)",\n' +
-          '  "handwrittenProject": "영수증 여백에 손글씨로 적힌 프로젝트명 또는 공사번호 (없으면 빈 문자열)",\n' +
+          '  "cardNumber": "인쇄된 카드번호 16자리 또는 마스킹된 숫자 (없으면 빈 문자열)",\n' +
           '  "items": "품목 또는 적요 요약"\n' +
           '}\n' +
           'amount는 쉼표 없는 정수(integer)로 반환하세요.';
@@ -1815,40 +1871,16 @@
           $('inpItems').value = String(ocr.items).trim();
         }
 
-        // Supplier Jamo matching
-        var rawMerchant = String(ocr.merchant || '').trim();
-        if (rawMerchant) {
-          var supMatch = matchKoreanJamo(rawMerchant, state.suppliers);
-          if (supMatch.item && supMatch.score >= 0.72) {
-            $('inpMerchant').value = supMatch.item;
-            details.push('공급업체 매칭: ' + supMatch.item + ' (' + Math.round(supMatch.score * 100) + '%)');
-          } else {
-            $('inpMerchant').value = rawMerchant;
-          }
+        if (ocr.merchant) {
+          $('inpMerchant').value = String(ocr.merchant).trim();
         }
 
-        // Handwritten Project Jamo matching
-        var rawProj = String(ocr.handwrittenProject || '').trim();
-        if (rawProj) {
-          var projCandidates = state.projects.map(function (p) {
-            return { id: p.id, text: (p.code ? p.code + ' ' : '') + p.name, label: formatProjectLabel(p) };
-          });
-          var projMatch = matchKoreanJamo(rawProj, projCandidates);
-          if (projMatch.item && projMatch.score >= 0.55) {
-            $('selProject').value = projMatch.item.id;
-            details.push('손글씨 프로젝트("' + rawProj + '") → ' + projMatch.item.label);
-          } else {
-            details.push('인식된 손글씨 메모: ' + rawProj + ' (프로젝트 직접 선택)');
-          }
-        }
-
-        // 16-digit Card matching
         var rawCard = String(ocr.cardNumber || '').trim();
         if (rawCard) {
-          var cardMatch = matchCard16Digits(rawCard);
+          var cardMatch = matchCardDigits(rawCard);
           if (cardMatch.card && cardMatch.rate >= 0.5) {
             $('selPayment').value = cardMatch.card.id;
-            details.push('카드 16자리 일치율 ' + Math.round(cardMatch.rate * 100) + '% (' + cardMatch.matched + '/' + cardMatch.total + ') → ' + cardMatch.card.name);
+            details.push('카드 일치율 ' + Math.round(cardMatch.rate * 100) + '% → ' + cardMatch.card.name);
           } else {
             details.push('인식된 카드번호: ' + rawCard + ' (미등록 카드)');
           }
@@ -1864,7 +1896,7 @@
       }
 
       // =========================================================================
-      // 8. Google Sheets JSONP & Sync
+      // 8. Google Sheets JSONP Ping & Sync
       // =========================================================================
       var APPS_SCRIPT_SAMPLE =
         'function doGet(e) {\n' +
@@ -1942,15 +1974,11 @@
       }
 
       // =========================================================================
-      // 9. UI Renderers
+      // 9. UI Renderers (Main Form, History, and CRUD Modals)
       // =========================================================================
-      function formatProjectLabel(p) {
-        return p.code ? ('[' + p.code + '] ' + p.name) : p.name;
-      }
-
-      function renderSelects() {
+      function renderSelects(keepProjectId) {
         var selP = $('selProject');
-        var curP = selP.value;
+        var curP = keepProjectId !== undefined ? keepProjectId : selP.value;
         var htmlP = '<option value="">-- 프로젝트를 선택해 주세요 --</option>';
         for (var i = 0; i < state.projects.length; i++) {
           var p = state.projects[i];
@@ -1987,9 +2015,13 @@
       }
 
       function renderHistory() {
-        var filterVal = $('filterProject').value;
+        var filterProj = $('filterProject').value;
+        var filterMonth = $('filterMonth').value; // YYYY-MM
+
         var items = state.history.filter(function (item) {
-          return !filterVal || item.project === filterVal;
+          var matchP = !filterProj || item.project === filterProj;
+          var matchM = !filterMonth || String(item.date || '').indexOf(filterMonth) === 0;
+          return matchP && matchM;
         });
 
         var total = 0;
@@ -1998,17 +2030,21 @@
         }
 
         $('sumCount').textContent = items.length + '건';
+        $('sumTotalLabel').textContent = filterMonth ? (filterMonth + ' 합계 금액') : '전체 합계 금액';
         $('sumTotal').textContent = total.toLocaleString('ko-KR') + '원';
 
         var container = $('historyList');
         if (!items.length) {
-          container.innerHTML = '<div class="empty-state">등록된 지출 내역이 없습니다.</div>';
+          container.innerHTML = '<div class="empty-state">조건에 맞는 지출 내역이 없습니다.</div>';
           return;
         }
 
         container.innerHTML = items.map(function (item) {
           var syncClass = item.synced ? 'sync-tag synced' : 'sync-tag';
-          var syncText = item.synced ? '✓ 시트 전송됨' : '로컬 저장';
+          var syncText = item.synced ? '시트 전송됨' : '미전송';
+          var resendBtn = item.synced
+            ? ''
+            : '<button type="button" class="btn btn-edit-soft btn-xs" data-resend-history="' + escapeHtml(item.id) + '">시트 전송</button>';
           return '<div class="history-item">' +
             '<div class="history-top">' +
               '<div class="history-merchant">' + escapeHtml(item.merchant) + '</div>' +
@@ -2020,26 +2056,58 @@
             '</div>' +
             '<div class="history-bottom">' +
               '<span class="' + syncClass + '">' + syncText + '</span>' +
-              '<button type="button" class="btn btn-danger-soft btn-sm" style="height:30px;padding:0 10px;font-size:11.5px;" data-del-history="' + escapeHtml(item.id) + '">삭제</button>' +
+              '<div class="history-actions">' +
+                resendBtn +
+                '<button type="button" class="btn btn-danger-soft btn-xs" data-del-history="' + escapeHtml(item.id) + '">삭제</button>' +
+              '</div>' +
             '</div>' +
           '</div>';
         }).join('');
       }
 
+      // Project Modal Renderer with Inline Edit Mode
       function renderProjectModalList() {
+        var nextCode = getNextRzCode();
+        var hintBtn = $('btnFillNextCode');
+        if (hintBtn) {
+          hintBtn.textContent = '다음 번호: ' + nextCode;
+          hintBtn.setAttribute('data-next-code', nextCode);
+        }
+
         var el = $('listProjects');
         if (!state.projects.length) {
           el.innerHTML = '<div class="empty-state">등록된 프로젝트가 없습니다.</div>';
           return;
         }
+
         el.innerHTML = state.projects.map(function (p) {
+          if (state.editingProjectId === p.id) {
+            return '<div class="inline-edit-box" data-edit-row="' + escapeHtml(p.id) + '">' +
+              '<div class="inline-edit-title">프로젝트 수정</div>' +
+              '<div class="input-group mb-2">' +
+                '<input type="text" id="editProjCode" class="form-control form-control-sm" style="max-width:128px;text-transform:uppercase;" placeholder="예: RZ26-001" value="' + escapeHtml(p.code) + '" />' +
+                '<input type="text" id="editProjName" class="form-control form-control-sm" placeholder="프로젝트명 *" value="' + escapeHtml(p.name) + '" />' +
+              '</div>' +
+              '<div class="btn-row-2">' +
+                '<button type="button" class="btn btn-navy btn-sm" data-save-project="' + escapeHtml(p.id) + '">저장</button>' +
+                '<button type="button" class="btn btn-outline btn-sm" data-cancel-project="1">취소</button>' +
+              '</div>' +
+            '</div>';
+          }
+
           return '<div class="list-item">' +
-            '<div><div class="list-item-title">' + escapeHtml(formatProjectLabel(p)) + '</div></div>' +
-            '<button type="button" class="btn btn-danger-soft btn-sm" style="height:30px;" data-del-project="' + escapeHtml(p.id) + '">삭제</button>' +
+            '<div class="list-item-main">' +
+              '<div class="list-item-title">' + escapeHtml(formatProjectLabel(p)) + '</div>' +
+            '</div>' +
+            '<div class="list-item-actions">' +
+              '<button type="button" class="btn btn-edit-soft btn-xs" data-edit-project="' + escapeHtml(p.id) + '">수정</button>' +
+              '<button type="button" class="btn btn-danger-soft btn-xs" data-del-project="' + escapeHtml(p.id) + '">삭제</button>' +
+            '</div>' +
           '</div>';
         }).join('');
       }
 
+      // Payment Modal Renderer with Inline Edit Mode
       function renderPaymentModalList() {
         var el = $('listPayments');
         var typeLabels = { card: '법인카드', regular: '정기결제', cash: '현금' };
@@ -2047,33 +2115,78 @@
           el.innerHTML = '<div class="empty-state">등록된 결제수단이 없습니다.</div>';
           return;
         }
+
         el.innerHTML = state.cards.map(function (c) {
+          if (state.editingCardId === c.id) {
+            return '<div class="inline-edit-box">' +
+              '<div class="inline-edit-title">결제수단 수정</div>' +
+              '<div class="field mb-2">' +
+                '<select id="editPayType" class="form-control form-control-sm">' +
+                  '<option value="card"' + (c.type === 'card' ? ' selected' : '') + '>법인카드 (16자리)</option>' +
+                  '<option value="regular"' + (c.type === 'regular' ? ' selected' : '') + '>정기결제</option>' +
+                  '<option value="cash"' + (c.type === 'cash' ? ' selected' : '') + '>현금</option>' +
+                '</select>' +
+              '</div>' +
+              '<div class="field mb-2">' +
+                '<input type="text" id="editPayName" class="form-control form-control-sm" placeholder="결제수단 별칭 *" value="' + escapeHtml(c.name) + '" />' +
+              '</div>' +
+              '<div class="field mb-2">' +
+                '<input type="text" id="editPayCardNum" class="form-control form-control-sm" placeholder="0000-0000-0000-0000" maxlength="19" value="' + escapeHtml(c.cardNumber || '') + '" />' +
+              '</div>' +
+              '<div class="btn-row-2">' +
+                '<button type="button" class="btn btn-navy btn-sm" data-save-card="' + escapeHtml(c.id) + '">저장</button>' +
+                '<button type="button" class="btn btn-outline btn-sm" data-cancel-card="1">취소</button>' +
+              '</div>' +
+            '</div>';
+          }
+
           return '<div class="list-item">' +
-            '<div>' +
+            '<div class="list-item-main">' +
               '<div class="list-item-title">' + escapeHtml(c.name) + '</div>' +
               '<div class="list-item-sub">' + escapeHtml(typeLabels[c.type] || c.type) + (c.cardNumber ? ' · ' + escapeHtml(c.cardNumber) : '') + '</div>' +
             '</div>' +
-            '<button type="button" class="btn btn-danger-soft btn-sm" style="height:30px;" data-del-card="' + escapeHtml(c.id) + '">삭제</button>' +
+            '<div class="list-item-actions">' +
+              '<button type="button" class="btn btn-edit-soft btn-xs" data-edit-card="' + escapeHtml(c.id) + '">수정</button>' +
+              '<button type="button" class="btn btn-danger-soft btn-xs" data-del-card="' + escapeHtml(c.id) + '">삭제</button>' +
+            '</div>' +
           '</div>';
         }).join('');
       }
 
+      // Supplier Modal Renderer with Inline Edit Mode
       function renderSupplierModalList() {
         var el = $('listSuppliers');
         if (!state.suppliers.length) {
           el.innerHTML = '<div class="empty-state">등록된 공급업체가 없습니다.</div>';
           return;
         }
+
         el.innerHTML = state.suppliers.map(function (name, idx) {
+          if (state.editingSupplierIdx === idx) {
+            return '<div class="inline-edit-box">' +
+              '<div class="inline-edit-title">공급업체 수정</div>' +
+              '<div class="field mb-2">' +
+                '<input type="text" id="editSupplierName" class="form-control form-control-sm" value="' + escapeHtml(name) + '" />' +
+              '</div>' +
+              '<div class="btn-row-2">' +
+                '<button type="button" class="btn btn-navy btn-sm" data-save-supplier="' + idx + '">저장</button>' +
+                '<button type="button" class="btn btn-outline btn-sm" data-cancel-supplier="1">취소</button>' +
+              '</div>' +
+            '</div>';
+          }
+
           return '<div class="list-item">' +
-            '<div class="list-item-title">' + escapeHtml(name) + '</div>' +
-            '<button type="button" class="btn btn-danger-soft btn-sm" style="height:30px;" data-del-supplier="' + idx + '">삭제</button>' +
+            '<div class="list-item-main"><div class="list-item-title">' + escapeHtml(name) + '</div></div>' +
+            '<div class="list-item-actions">' +
+              '<button type="button" class="btn btn-edit-soft btn-xs" data-edit-supplier="' + idx + '">수정</button>' +
+              '<button type="button" class="btn btn-danger-soft btn-xs" data-del-supplier="' + idx + '">삭제</button>' +
+            '</div>' +
           '</div>';
         }).join('');
       }
 
       // =========================================================================
-      // 10. Modal Open / Close
+      // 10. Modal Control
       // =========================================================================
       function openModal(modalId) {
         var el = $(modalId);
@@ -2089,10 +2202,13 @@
           $('sheetStatusBox').className = 'status-banner hidden';
           $('txtAppsScript').value = APPS_SCRIPT_SAMPLE;
         } else if (modalId === 'modalProject') {
+          state.editingProjectId = null;
           renderProjectModalList();
         } else if (modalId === 'modalPayment') {
+          state.editingCardId = null;
           renderPaymentModalList();
         } else if (modalId === 'modalSupplier') {
+          state.editingSupplierIdx = null;
           renderSupplierModalList();
         } else if (modalId === 'modalBackup') {
           $('txtBackupJson').value = '';
@@ -2105,16 +2221,16 @@
       }
 
       // =========================================================================
-      // 11. CSV & Embedded HTML Self-Export
+      // 11. CSV & Embedded HTML Export
       // =========================================================================
       function exportCsv() {
         if (!state.history.length) {
-          showToast('내보낼 등록 내역이 없습니다.');
+          showToast('다운로드할 지출 내역이 없습니다.');
           return;
         }
         var header = ['결제일자', '프로젝트', '결제수단', '가맹점/공급업체', '합계금액', '품목/적요', '구글시트전송'];
         var rows = state.history.map(function (r) {
-          return [r.date, r.project, r.payment, r.merchant, parseAmount(r.amount), r.items || '', r.synced ? '전송됨' : '로컬']
+          return [r.date, r.project, r.payment, r.merchant, parseAmount(r.amount), r.items || '', r.synced ? '시트 전송됨' : '미전송']
             .map(function (v) { return '"' + String(v).replace(/"/g, '""') + '"'; })
             .join(',');
         });
@@ -2148,12 +2264,12 @@
       }
 
       // =========================================================================
-      // 12. Event Binding (Delegated + Direct with try/catch safety)
+      // 12. Event Binding
       // =========================================================================
       function bindEvents() {
-        // Global delegated modal open / close & list delete handlers
-        document.addEventListener('click', function (e) {
+        document.addEventListener('click', async function (e) {
           try {
+            // Modal Open/Close
             var openBtn = e.target.closest('[data-open-modal]');
             if (openBtn) {
               e.preventDefault();
@@ -2170,48 +2286,191 @@
               closeModal(e.target.id);
               return;
             }
-            var delHist = e.target.closest('[data-del-history]');
-            if (delHist) {
-              var hid = delHist.getAttribute('data-del-history');
-              state.history = state.history.filter(function (x) { return x.id !== hid; });
-              saveState();
-              renderHistory();
-              showToast('내역이 삭제되었습니다.');
+
+            // Project Edit / Save / Cancel / Delete
+            var editProj = e.target.closest('[data-edit-project]');
+            if (editProj) {
+              state.editingProjectId = editProj.getAttribute('data-edit-project');
+              renderProjectModalList();
+              return;
+            }
+            var cancelProj = e.target.closest('[data-cancel-project]');
+            if (cancelProj) {
+              state.editingProjectId = null;
+              renderProjectModalList();
+              return;
+            }
+            var saveProj = e.target.closest('[data-save-project]');
+            if (saveProj) {
+              var pidSave = saveProj.getAttribute('data-save-project');
+              var newCode = normalizeProjectCode($('editProjCode').value);
+              var newName = $('editProjName').value.trim();
+              if (!newName) {
+                showToast('프로젝트명을 입력해 주세요.');
+                return;
+              }
+              var targetProj = state.projects.find(function (x) { return x.id === pidSave; });
+              if (targetProj) {
+                var oldLabel = formatProjectLabel(targetProj);
+                targetProj.code = newCode;
+                targetProj.name = newName;
+                var newLabel = formatProjectLabel(targetProj);
+
+                // Update existing saved history records using the old project label
+                if (oldLabel !== newLabel) {
+                  for (var hi = 0; hi < state.history.length; hi++) {
+                    if (state.history[hi].project === oldLabel) {
+                      state.history[hi].project = newLabel;
+                    }
+                  }
+                }
+                var currentlySelectedProj = $('selProject').value;
+                state.editingProjectId = null;
+                saveState();
+                renderSelects(currentlySelectedProj);
+                renderHistory();
+                renderProjectModalList();
+                showToast('프로젝트가 수정되었습니다.');
+              }
               return;
             }
             var delProj = e.target.closest('[data-del-project]');
             if (delProj) {
-              var pid = delProj.getAttribute('data-del-project');
-              state.projects = state.projects.filter(function (x) { return x.id !== pid; });
+              var pidDel = delProj.getAttribute('data-del-project');
+              state.projects = state.projects.filter(function (x) { return x.id !== pidDel; });
+              if (state.editingProjectId === pidDel) state.editingProjectId = null;
               saveState();
               renderSelects();
               renderProjectModalList();
               showToast('프로젝트가 삭제되었습니다.');
               return;
             }
+
+            // Payment Method Edit / Save / Cancel / Delete
+            var editCard = e.target.closest('[data-edit-card]');
+            if (editCard) {
+              state.editingCardId = editCard.getAttribute('data-edit-card');
+              renderPaymentModalList();
+              return;
+            }
+            var cancelCard = e.target.closest('[data-cancel-card]');
+            if (cancelCard) {
+              state.editingCardId = null;
+              renderPaymentModalList();
+              return;
+            }
+            var saveCard = e.target.closest('[data-save-card]');
+            if (saveCard) {
+              var cidSave = saveCard.getAttribute('data-save-card');
+              var cType = $('editPayType').value;
+              var cName = $('editPayName').value.trim();
+              var cNum = cType === 'card' ? formatCardHyphen($('editPayCardNum').value) : '';
+              if (!cName) { showToast('결제수단 별칭을 입력해 주세요.'); return; }
+              var targetCard = state.cards.find(function (x) { return x.id === cidSave; });
+              if (targetCard) {
+                targetCard.type = cType;
+                targetCard.name = cName;
+                targetCard.cardNumber = cNum;
+                state.editingCardId = null;
+                saveState();
+                renderSelects();
+                renderPaymentModalList();
+                showToast('결제수단이 수정되었습니다.');
+              }
+              return;
+            }
             var delCard = e.target.closest('[data-del-card]');
             if (delCard) {
-              var cid = delCard.getAttribute('data-del-card');
-              state.cards = state.cards.filter(function (x) { return x.id !== cid; });
+              var cidDel = delCard.getAttribute('data-del-card');
+              state.cards = state.cards.filter(function (x) { return x.id !== cidDel; });
+              if (state.editingCardId === cidDel) state.editingCardId = null;
               saveState();
               renderSelects();
               renderPaymentModalList();
               showToast('결제수단이 삭제되었습니다.');
               return;
             }
+
+            // Supplier Edit / Save / Cancel / Delete
+            var editSup = e.target.closest('[data-edit-supplier]');
+            if (editSup) {
+              state.editingSupplierIdx = parseInt(editSup.getAttribute('data-edit-supplier'), 10);
+              renderSupplierModalList();
+              return;
+            }
+            var cancelSup = e.target.closest('[data-cancel-supplier]');
+            if (cancelSup) {
+              state.editingSupplierIdx = null;
+              renderSupplierModalList();
+              return;
+            }
+            var saveSup = e.target.closest('[data-save-supplier]');
+            if (saveSup) {
+              var sidxSave = parseInt(saveSup.getAttribute('data-save-supplier'), 10);
+              var sName = $('editSupplierName').value.trim();
+              if (!sName) { showToast('공급업체명을 입력해 주세요.'); return; }
+              state.suppliers[sidxSave] = sName;
+              state.editingSupplierIdx = null;
+              saveState();
+              renderSelects();
+              renderSupplierModalList();
+              showToast('공급업체가 수정되었습니다.');
+              return;
+            }
             var delSup = e.target.closest('[data-del-supplier]');
             if (delSup) {
-              var sidx = parseInt(delSup.getAttribute('data-del-supplier'), 10);
-              state.suppliers.splice(sidx, 1);
+              var sidxDel = parseInt(delSup.getAttribute('data-del-supplier'), 10);
+              state.suppliers.splice(sidxDel, 1);
+              state.editingSupplierIdx = null;
               saveState();
               renderSelects();
               renderSupplierModalList();
               showToast('공급업체가 삭제되었습니다.');
               return;
             }
+
+            // History Re-send & Delete
+            var resendHist = e.target.closest('[data-resend-history]');
+            if (resendHist) {
+              var rhId = resendHist.getAttribute('data-resend-history');
+              if (!state.sheetUrl) {
+                showToast('먼저 상단 [구글시트]에서 웹 앱 URL을 연결해 주세요.');
+                openModal('modalSheet');
+                return;
+              }
+              var rec = state.history.find(function (x) { return x.id === rhId; });
+              if (rec) {
+                var ok = await sendRecordToSheet(rec);
+                if (ok) {
+                  rec.synced = true;
+                  saveState();
+                  renderHistory();
+                  showToast('구글시트로 전송되었습니다.');
+                } else {
+                  showToast('구글시트 전송에 실패했습니다.');
+                }
+              }
+              return;
+            }
+            var delHist = e.target.closest('[data-del-history]');
+            if (delHist) {
+              var hid = delHist.getAttribute('data-del-history');
+              state.history = state.history.filter(function (x) { return x.id !== hid; });
+              saveState();
+              renderHistory();
+              showToast('지출 내역이 삭제되었습니다.');
+              return;
+            }
           } catch (err) {
             showToast('동작 중 오류: ' + err.message);
           }
+        });
+
+        // Next RZ26 code hint click
+        $('btnFillNextCode').addEventListener('click', function () {
+          var nextCode = $('btnFillNextCode').getAttribute('data-next-code') || getNextRzCode();
+          $('inpNewProjCode').value = nextCode;
+          $('inpNewProjName').focus();
         });
 
         // Camera & Album
@@ -2233,7 +2492,7 @@
           $('uploadZone').classList.remove('hidden');
         });
 
-        // Form controls
+        // Main Form Controls
         $('inpAmount').addEventListener('input', function (e) {
           e.target.value = formatComma(e.target.value);
         });
@@ -2309,23 +2568,72 @@
         });
 
         $('filterProject').addEventListener('change', renderHistory);
+        $('filterMonth').addEventListener('change', renderHistory);
         $('btnExportCsv').addEventListener('click', exportCsv);
         $('btnBackupCsv').addEventListener('click', exportCsv);
 
-        // API Modal actions
+        // Add Project
+        $('btnAddProject').addEventListener('click', function () {
+          var code = normalizeProjectCode($('inpNewProjCode').value);
+          var name = $('inpNewProjName').value.trim();
+          if (!name) { showToast('프로젝트명을 입력해 주세요.'); return; }
+          state.projects.unshift({ id: 'p_' + Date.now(), code: code, name: name });
+          $('inpNewProjCode').value = '';
+          $('inpNewProjName').value = '';
+          saveState();
+          renderSelects();
+          renderProjectModalList();
+          showToast('프로젝트가 추가되었습니다.');
+        });
+
+        // Add Payment
+        $('selNewPayType').addEventListener('change', function (e) {
+          if (e.target.value === 'card') $('wrapNewCardNum').classList.remove('hidden');
+          else $('wrapNewCardNum').classList.add('hidden');
+        });
+        $('inpNewPayCardNum').addEventListener('input', function (e) {
+          e.target.value = formatCardHyphen(e.target.value);
+        });
+        $('btnAddPayment').addEventListener('click', function () {
+          var type = $('selNewPayType').value;
+          var name = $('inpNewPayName').value.trim();
+          var cardNumber = type === 'card' ? formatCardHyphen($('inpNewPayCardNum').value) : '';
+          if (!name) { showToast('결제수단 별칭을 입력해 주세요.'); return; }
+          state.cards.unshift({ id: 'c_' + Date.now(), type: type, name: name, cardNumber: cardNumber });
+          $('inpNewPayName').value = '';
+          $('inpNewPayCardNum').value = '';
+          saveState();
+          renderSelects();
+          renderPaymentModalList();
+          showToast('결제수단이 추가되었습니다.');
+        });
+
+        // Add Supplier
+        $('btnAddSupplier').addEventListener('click', function () {
+          var name = $('inpNewSupplier').value.trim();
+          if (!name) { showToast('공급업체명을 입력해 주세요.'); return; }
+          if (state.suppliers.indexOf(name) === -1) {
+            state.suppliers.unshift(name);
+            saveState();
+            renderSelects();
+            renderSupplierModalList();
+          }
+          $('inpNewSupplier').value = '';
+          showToast('공급업체가 등록되었습니다.');
+        });
+
+        // API Modal Actions
         $('btnToggleApiEye').addEventListener('click', function () {
           var inp = $('inpApiKey');
           inp.type = inp.type === 'password' ? 'text' : 'password';
         });
-
         $('btnCopyApiKey').addEventListener('click', function () {
           var val = $('inpApiKey').value.trim();
           if (!val) { showToast('복사할 API 키가 없습니다.'); return; }
-          copyText(val, true).then(function (오케이) {
-            if (오케이) showToast('API 키가 복사되었습니다.');
+          copyText(val, true).then(function (ok) {
+            if (ok) showToast('API 키가 복사되었습니다.');
           });
         });
-
         $('btnSaveApi').addEventListener('click', function () {
           state.apiKey = $('inpApiKey').value.trim();
           state.model = $('selModel').value;
@@ -2333,7 +2641,6 @@
           closeModal('modalApi');
           showToast('API 키 및 모델 설정이 저장되었습니다.');
         });
-
         $('btnDeleteApi').addEventListener('click', function () {
           state.apiKey = '';
           $('inpApiKey').value = '';
@@ -2341,7 +2648,6 @@
           saveState();
           showToast('API 키가 삭제되었습니다.');
         });
-
         $('btnTestApi').addEventListener('click', async function () {
           var key = $('inpApiKey').value.trim();
           var model = $('selModel').value;
@@ -2367,7 +2673,7 @@
           }
         });
 
-        // Google Sheets Modal actions
+        // Google Sheets Modal Actions
         $('btnTestSaveSheet').addEventListener('click', async function () {
           var url = $('inpSheetUrl').value.trim();
           if (!url) { showToast('Apps Script 웹 앱 URL을 입력해 주세요.'); return; }
@@ -2382,7 +2688,6 @@
             setBanner('sheetStatusBox', 'err', err.message);
           }
         });
-
         $('btnDisconnectSheet').addEventListener('click', function () {
           state.sheetUrl = '';
           $('inpSheetUrl').value = '';
@@ -2390,77 +2695,22 @@
           setBanner('sheetStatusBox', 'warn', '구글시트 연결이 해제되었습니다.');
           showToast('구글시트 연결이 해제되었습니다.');
         });
-
         $('btnToggleAppsScript').addEventListener('click', function () {
           $('appsScriptWrap').classList.toggle('hidden');
         });
-
         $('btnCopyAppsScript').addEventListener('click', function () {
-          copyText(APPS_SCRIPT_SAMPLE, true).then(function (오케이) {
-            if (오케이) showToast('Apps Script 코드가 복사되었습니다.');
+          copyText(APPS_SCRIPT_SAMPLE, true).then(function (ok) {
+            if (ok) showToast('Apps Script 예제 코드가 복사되었습니다.');
           });
         });
-
         $('btnCopyEmbeddedHtml').addEventListener('click', function () {
           var fullHtml = buildSelfContainedHtml();
-          copyText(fullHtml, true).then(function (오케이) {
-            if (오케이) showToast('설정이 포함된 전체 HTML 코드가 복사되었습니다.');
+          copyText(fullHtml, true).then(function (ok) {
+            if (ok) showToast('설정이 포함된 전체 HTML 코드가 복사되었습니다.');
           });
         });
 
-        // Project Modal Add
-        $('btnAddProject').addEventListener('click', function () {
-          var code = $('inpNewProjCode').value.trim();
-          var name = $('inpNewProjName').value.trim();
-          if (!name) { showToast('프로젝트명을 입력해 주세요.'); return; }
-          state.projects.unshift({ id: 'p_' + Date.now(), code: code, name: name });
-          $('inpNewProjCode').value = '';
-          $('inpNewProjName').value = '';
-          saveState();
-          renderSelects();
-          renderProjectModalList();
-          showToast('프로젝트가 추가되었습니다.');
-        });
-
-        // Payment Modal Add
-        $('selNewPayType').addEventListener('change', function (e) {
-          if (e.target.value === 'card') $('wrapNewCardNum').classList.remove('hidden');
-          else $('wrapNewCardNum').classList.add('hidden');
-        });
-
-        $('inpNewPayCardNum').addEventListener('input', function (e) {
-          e.target.value = formatCardHyphen(e.target.value);
-        });
-
-        $('btnAddPayment').addEventListener('click', function () {
-          var type = $('selNewPayType').value;
-          var name = $('inpNewPayName').value.trim();
-          var cardNumber = type === 'card' ? formatCardHyphen($('inpNewPayCardNum').value) : '';
-          if (!name) { showToast('결제수단 별칭을 입력해 주세요.'); return; }
-          state.cards.unshift({ id: 'c_' + Date.now(), type: type, name: name, cardNumber: cardNumber });
-          $('inpNewPayName').value = '';
-          $('inpNewPayCardNum').value = '';
-          saveState();
-          renderSelects();
-          renderPaymentModalList();
-          showToast('결제수단이 추가되었습니다.');
-        });
-
-        // Supplier Modal Add
-        $('btnAddSupplier').addEventListener('click', function () {
-          var name = $('inpNewSupplier').value.trim();
-          if (!name) { showToast('공급업체명을 입력해 주세요.'); return; }
-          if (state.suppliers.indexOf(name) === -1) {
-            state.suppliers.unshift(name);
-            saveState();
-            renderSelects();
-            renderSupplierModalList();
-          }
-          $('inpNewSupplier').value = '';
-          showToast('공급업체가 등록되었습니다.');
-        });
-
-        // Backup & Restore Modal actions
+        // Backup & Restore Actions
         $('btnExportJsonFile').addEventListener('click', function () {
           var jsonStr = JSON.stringify({
             projects: state.projects,
@@ -2479,12 +2729,10 @@
           URL.revokeObjectURL(url);
           showToast('JSON 백업 파일이 저장되었습니다.');
         });
-
         $('btnImportJsonFile').addEventListener('click', function () {
           $('inpJsonFile').value = '';
           $('inpJsonFile').click();
         });
-
         $('inpJsonFile').addEventListener('change', function (e) {
           var file = e.target && e.target.files && e.target.files[0];
           if (!file) return;
@@ -2492,7 +2740,6 @@
           reader.onload = function (ev) { restoreJson(ev.target.result); };
           reader.readAsText(file);
         });
-
         $('btnCopyJsonText').addEventListener('click', function () {
           var jsonStr = JSON.stringify({
             projects: state.projects,
@@ -2501,17 +2748,15 @@
             history: state.history
           });
           $('txtBackupJson').value = jsonStr;
-          copyText(jsonStr, true).then(function (오케이) {
-            if (오케이) showToast('백업 JSON 텍스트가 복사되었습니다.');
+          copyText(jsonStr, true).then(function (ok) {
+            if (ok) showToast('백업 JSON 텍스트가 복사되었습니다.');
           });
         });
-
         $('btnRestoreJsonText').addEventListener('click', function () {
           var raw = $('txtBackupJson').value.trim();
           if (!raw) { showToast('복원할 JSON 텍스트를 붙여넣어 주세요.'); return; }
           restoreJson(raw);
         });
-
         $('btnSelectManualCopy').addEventListener('click', function () {
           var box = $('txtManualCopy');
           box.focus();
@@ -2525,7 +2770,7 @@
         try {
           var parsed = JSON.parse(raw);
           if (!parsed || typeof parsed !== 'object') throw new Error('형식 오류');
-          if (Array.isArray(parsed.projects)) state.projects = parsed.projects;
+          if (Array.isArray(parsed.projects)) state.projects = normalizeProjectsArray(parsed.projects);
           if (Array.isArray(parsed.cards)) state.cards = parsed.cards;
           if (Array.isArray(parsed.suppliers)) state.suppliers = parsed.suppliers;
           if (Array.isArray(parsed.history)) state.history = parsed.history;
@@ -2562,5 +2807,5 @@
       }
     })();
   </script>
-
-</body></html>
+</body>
+</html>
