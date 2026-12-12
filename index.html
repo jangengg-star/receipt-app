@@ -498,6 +498,107 @@
       min-height: 16px;
     }
 
+    .memo-suggest-box {
+      display: none;
+      margin-top: 8px;
+      padding: 11px 12px;
+      border-radius: 12px;
+      border: 1px solid #c7d7fe;
+      background: #f4f7ff;
+    }
+
+    .memo-suggest-box.show {
+      display: block;
+    }
+
+    .memo-suggest-box.added {
+      border-color: var(--success-border);
+      background: #f0fdf4;
+    }
+
+    .memo-suggest-head {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #1e3a8a;
+      margin-bottom: 4px;
+      word-break: break-word;
+    }
+
+    .memo-suggest-box.added .memo-suggest-head {
+      color: var(--success-text);
+    }
+
+    .memo-suggest-preview {
+      font-size: 13px;
+      font-weight: 800;
+      color: #0f172a;
+      margin-bottom: 9px;
+      word-break: break-word;
+    }
+
+    .memo-suggest-actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .memo-suggest-actions .btn {
+      flex: 1;
+      min-width: 86px;
+    }
+
+    .memo-toggle-inline {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin-top: 9px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(148, 163, 184, 0.25);
+      font-size: 12px;
+      font-weight: 600;
+      color: #475569;
+      cursor: pointer;
+    }
+
+    .memo-toggle-inline input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      margin: 0;
+      accent-color: var(--primary);
+    }
+
+    .toggle-setting-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 13px;
+      border-radius: 13px;
+      border: 1px solid var(--border-soft);
+      background: #f8fafc;
+      margin-bottom: 12px;
+      cursor: pointer;
+    }
+
+    .toggle-setting-title {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: #0f172a;
+    }
+
+    .toggle-setting-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .toggle-setting-bar input[type="checkbox"] {
+      width: 20px;
+      height: 20px;
+      flex-shrink: 0;
+      accent-color: var(--primary);
+    }
+
     .submit-row {
       display: grid;
       grid-template-columns: 1fr;
@@ -927,7 +1028,7 @@
     <!-- Header -->
     <header class="app-header">
       <div class="header-top">
-        <h1 class="app-title">법인카드 영수증 정리 <span class="ver-tag">v2.5</span></h1>
+        <h1 class="app-title">법인카드 영수증 정리 <span class="ver-tag">v2.6</span></h1>
         <div class="badge-group">
           <button type="button" id="badgeAi" class="status-badge" onclick="openModal('modalApi')">AI 미연결</button>
           <button type="button" id="badgeSheet" class="status-badge" onclick="openModal('modalSheet')">시트 미연결</button>
@@ -1015,6 +1116,7 @@
           <button type="button" class="side-btn" onclick="openModal('modalProjects')">+ 관리/추가</button>
         </div>
         <div id="noteProject" class="ai-note"></div>
+        <div id="projectSuggestBox" class="memo-suggest-box"></div>
       </div>
 
       <div class="field">
@@ -1093,6 +1195,13 @@
         <button type="button" class="modal-close" onclick="closeModal('modalProjects')">×</button>
       </div>
       <div class="modal-body">
+        <label class="toggle-setting-bar">
+          <div>
+            <div class="toggle-setting-title">미등록 인식 메모 자동 프로젝트 추가</div>
+            <div class="toggle-setting-sub">끄면 판독 후 [바로 추가 / 수정 후 추가 / 추가 안 함] 중 직접 선택합니다</div>
+          </div>
+          <input type="checkbox" id="chkAutoAddProject" onchange="setAutoAddProject(this.checked)" />
+        </label>
         <form class="sub-card" onsubmit="event.preventDefault(); addProject(); return false;">
           <div class="sub-card-title">
             <span>새 프로젝트 추가 ([공사번호] 프로젝트명)</span>
@@ -1336,6 +1445,7 @@
         API_KEY: 'crm_gemini_api_key',
         MODEL: 'crm_gemini_model',
         SPEED_MODE: 'crm_speed_mode',
+        AUTO_ADD_PROJECT: 'crm_auto_add_project',
         SHEET_URL: 'crm_sheet_webapp_url',
         PROJECTS: 'crm_projects_v2',
         PAYMENTS: 'crm_payments_v2',
@@ -1400,6 +1510,8 @@
         apiKey: '',
         model: 'gemini-flash-latest',
         speedMode: 'fast',
+        autoAddProject: false,
+        pendingProjectMemo: null,
         sheetUrl: '',
         projects: [],
         payments: [],
@@ -1527,6 +1639,7 @@
         state.model = readFirstExisting([KEYS.MODEL, 'gemini_model', 'receipt_model']) || 'gemini-flash-latest';
         if (MODEL_FALLBACKS.indexOf(state.model) === -1) state.model = 'gemini-flash-latest';
         state.speedMode = readFirstExisting([KEYS.SPEED_MODE]) || 'fast';
+        state.autoAddProject = readFirstExisting([KEYS.AUTO_ADD_PROJECT]) === '1';
         state.sheetUrl = readFirstExisting([KEYS.SHEET_URL, 'google_sheet_url', 'sheetUrl', 'receipt_sheet_url']);
 
         var rawProj = readFirstExisting([KEYS.PROJECTS, 'receipt_projects', 'projects']);
@@ -2199,6 +2312,8 @@
         if (id === 'modalProjects') {
           state.editingProjectId = null;
           setStatusBox('projStatusBox', '', '');
+          var autoChk = document.getElementById('chkAutoAddProject');
+          if (autoChk) autoChk.checked = !!state.autoAddProject;
           renderProjectModalList();
         } else if (id === 'modalPayments') {
           state.editingPaymentId = null;
@@ -2233,6 +2348,142 @@
         if (ev.target && ev.target.id === id) {
           window.closeModal(id);
         }
+      };
+
+      /* ---------------- Recognized Memo -> Project Suggestion / Auto-Add ---------------- */
+      function parseUnmatchedMemo(ocrCode, ocrHint) {
+        var code = String(ocrCode || '').trim().toUpperCase();
+        var name = String(ocrHint || '').trim();
+        var rawText = [code, name].filter(Boolean).join(' / ');
+
+        if (!code && name) {
+          var bm = name.match(/^\[([^\]]+)\]\s*(.*)$/);
+          if (bm) {
+            code = bm[1].trim().toUpperCase();
+            name = bm[2].trim();
+          }
+        }
+        if (!code) {
+          code = getNextProjectCode();
+        }
+        return { code: code, name: name, rawText: rawText };
+      }
+
+      function clearPendingProjectMemo() {
+        state.pendingProjectMemo = null;
+        renderProjectSuggestBox();
+      }
+
+      function renderProjectSuggestBox() {
+        var box = document.getElementById('projectSuggestBox');
+        if (!box) return;
+        var memo = state.pendingProjectMemo;
+        if (!memo) {
+          box.className = 'memo-suggest-box';
+          box.innerHTML = '';
+          return;
+        }
+
+        var previewLabel = formatProjectLabel({ code: memo.code, name: memo.name });
+        var checkedAttr = state.autoAddProject ? ' checked' : '';
+
+        if (memo.autoAddedId) {
+          box.className = 'memo-suggest-box show added';
+          box.innerHTML =
+            '<div class="memo-suggest-head">✓ 미등록 인식 메모가 새 프로젝트로 자동 추가되었습니다</div>' +
+            '<div class="memo-suggest-preview">' + escapeHtml(previewLabel) + '</div>' +
+            '<div class="memo-suggest-actions">' +
+              '<button type="button" class="btn btn-soft btn-xs" onclick="editAutoAddedProject()">번호·이름 수정</button>' +
+              '<button type="button" class="btn btn-danger-soft btn-xs" onclick="undoAutoAddedProject()">자동 추가 취소</button>' +
+            '</div>' +
+            '<label class="memo-toggle-inline">' +
+              '<input type="checkbox"' + checkedAttr + ' onchange="setAutoAddProject(this.checked)" />' +
+              '<span>다음부터 미등록 메모 자동 추가 (끄면 매번 선택)</span>' +
+            '</label>';
+        } else {
+          box.className = 'memo-suggest-box show';
+          box.innerHTML =
+            '<div class="memo-suggest-head">인식된 미등록 메모: ' + escapeHtml(memo.rawText) + '</div>' +
+            '<div class="memo-suggest-preview">추가 제안: ' + escapeHtml(previewLabel) + '</div>' +
+            '<div class="memo-suggest-actions">' +
+              '<button type="button" class="btn btn-primary btn-xs" onclick="confirmAddPendingProject()">+ 바로 추가</button>' +
+              '<button type="button" class="btn btn-secondary btn-xs" onclick="editAndAddPendingProject()">수정 후 추가</button>' +
+              '<button type="button" class="btn btn-soft btn-xs" onclick="dismissPendingProject()">추가 안 함</button>' +
+            '</div>' +
+            '<label class="memo-toggle-inline">' +
+              '<input type="checkbox"' + checkedAttr + ' onchange="setAutoAddProject(this.checked)" />' +
+              '<span>다음부터 미등록 메모 자동 추가</span>' +
+            '</label>';
+        }
+      }
+
+      window.setAutoAddProject = function (enabled) {
+        state.autoAddProject = !!enabled;
+        safeStorage.set(KEYS.AUTO_ADD_PROJECT, state.autoAddProject ? '1' : '0');
+        var modalChk = document.getElementById('chkAutoAddProject');
+        if (modalChk) modalChk.checked = state.autoAddProject;
+        renderProjectSuggestBox();
+        showToast(state.autoAddProject ? '미등록 메모 자동 추가를 켰습니다.' : '미등록 메모를 매번 확인 후 추가합니다.');
+      };
+
+      window.confirmAddPendingProject = function () {
+        var memo = state.pendingProjectMemo;
+        if (!memo) return;
+        var item = { id: uid('p'), code: memo.code, name: memo.name };
+        state.projects.unshift(item);
+        persistProjects();
+        renderSelects();
+        document.getElementById('selProject').value = item.id;
+        var label = formatProjectLabel(item);
+        document.getElementById('noteProject').textContent = '✓ 새 프로젝트로 추가 및 선택됨: ' + label;
+        clearPendingProjectMemo();
+        showToast('프로젝트 추가됨: ' + label);
+      };
+
+      window.editAndAddPendingProject = function () {
+        var memo = state.pendingProjectMemo;
+        if (!memo) return;
+        window.openModal('modalProjects');
+        var codeEl = document.getElementById('newProjCode');
+        var nameEl = document.getElementById('newProjName');
+        if (codeEl) codeEl.value = memo.code || getNextProjectCode();
+        if (nameEl) {
+          nameEl.value = memo.name || '';
+          setTimeout(function () { nameEl.focus(); }, 100);
+        }
+      };
+
+      window.dismissPendingProject = function () {
+        var memo = state.pendingProjectMemo;
+        var rawText = memo ? memo.rawText : '';
+        clearPendingProjectMemo();
+        if (rawText) {
+          document.getElementById('noteProject').textContent = '인식된 메모: ' + rawText + ' (목록에서 직접 선택해 주세요)';
+        }
+      };
+
+      window.undoAutoAddedProject = function () {
+        var memo = state.pendingProjectMemo;
+        if (!memo || !memo.autoAddedId) return;
+        var removedId = memo.autoAddedId;
+        state.projects = state.projects.filter(function (p) { return p.id !== removedId; });
+        persistProjects();
+        renderSelects();
+        if (document.getElementById('selProject').value === removedId) {
+          document.getElementById('selProject').value = '';
+        }
+        memo.autoAddedId = null;
+        document.getElementById('noteProject').textContent = '';
+        renderProjectSuggestBox();
+        showToast('자동 추가가 취소되었습니다.');
+      };
+
+      window.editAutoAddedProject = function () {
+        var memo = state.pendingProjectMemo;
+        if (!memo || !memo.autoAddedId) return;
+        var targetId = memo.autoAddedId;
+        window.openModal('modalProjects');
+        window.startEditProject(targetId);
       };
 
       /* ---------------- Project CRUD (with Inline Edit & Record Sync) ---------------- */
@@ -2275,6 +2526,10 @@
         renderProjectModalList();
         document.getElementById('selProject').value = item.id;
         var label = formatProjectLabel(item);
+        if (state.pendingProjectMemo) {
+          clearPendingProjectMemo();
+          document.getElementById('noteProject').textContent = '✓ 새 프로젝트로 추가 및 선택됨: ' + label;
+        }
         setStatusBox('projStatusBox', 'success', '✓ 추가됨: ' + label);
         showToast('프로젝트 추가됨: ' + label);
       };
@@ -2324,6 +2579,11 @@
           }
         }
 
+        if (state.pendingProjectMemo && state.pendingProjectMemo.autoAddedId === id) {
+          state.pendingProjectMemo.code = newCode;
+          state.pendingProjectMemo.name = newName;
+          renderProjectSuggestBox();
+        }
         state.editingProjectId = null;
         persistProjects();
         renderSelects();
@@ -2867,13 +3127,38 @@
         document.getElementById('notePayment').textContent = '';
         document.getElementById('noteMerchant').textContent = '';
 
+        clearPendingProjectMemo();
+
         // 1. Project matching
         var projMatch = matchProject(data.projectCode, data.projectHint);
         if (projMatch.project) {
           document.getElementById('selProject').value = projMatch.project.id;
           document.getElementById('noteProject').textContent = '✓ 자동 매칭: ' + projMatch.reason;
         } else if (data.projectCode || data.projectHint) {
-          document.getElementById('noteProject').textContent = '인식된 메모: ' + [data.projectCode, data.projectHint].filter(Boolean).join(' / ') + ' (직접 선택 필요)';
+          var memoInfo = parseUnmatchedMemo(data.projectCode, data.projectHint);
+          if (state.autoAddProject) {
+            var newItem = { id: uid('p'), code: memoInfo.code, name: memoInfo.name };
+            state.projects.unshift(newItem);
+            persistProjects();
+            renderSelects();
+            document.getElementById('selProject').value = newItem.id;
+            state.pendingProjectMemo = {
+              code: memoInfo.code,
+              name: memoInfo.name,
+              rawText: memoInfo.rawText,
+              autoAddedId: newItem.id
+            };
+            renderProjectSuggestBox();
+            showToast('미등록 프로젝트 자동 추가됨: ' + formatProjectLabel(newItem));
+          } else {
+            state.pendingProjectMemo = {
+              code: memoInfo.code,
+              name: memoInfo.name,
+              rawText: memoInfo.rawText,
+              autoAddedId: null
+            };
+            renderProjectSuggestBox();
+          }
         }
 
         // 2. Payment matching
@@ -2932,6 +3217,7 @@
         document.getElementById('inpAmount').value = '';
         document.getElementById('inpMemo').value = '';
         document.getElementById('noteProject').textContent = '';
+        clearPendingProjectMemo();
         document.getElementById('notePayment').textContent = '';
         document.getElementById('noteMerchant').textContent = '';
         document.getElementById('btnSubmitRecord').textContent = '지출 내역 저장 및 구글시트 전송';
@@ -3179,7 +3465,8 @@
           projects: state.projects,
           payments: state.payments,
           suppliers: state.suppliers,
-          records: state.records
+          records: state.records,
+          autoAddProject: state.autoAddProject
         };
         if (includeSecrets) {
           payload.apiKey = state.apiKey;
@@ -3203,6 +3490,10 @@
             if (Array.isArray(data.payments)) { state.payments = data.payments; persistPayments(); }
             if (Array.isArray(data.suppliers)) { state.suppliers = data.suppliers; persistSuppliers(); }
             if (Array.isArray(data.records)) { state.records = data.records; persistRecords(); }
+            if (typeof data.autoAddProject === 'boolean') {
+              state.autoAddProject = data.autoAddProject;
+              safeStorage.set(KEYS.AUTO_ADD_PROJECT, data.autoAddProject ? '1' : '0');
+            }
             if (data.apiKey) { state.apiKey = data.apiKey; safeStorage.set(KEYS.API_KEY, data.apiKey); }
             if (data.model) { state.model = data.model; safeStorage.set(KEYS.MODEL, data.model); }
             if (data.sheetUrl) { state.sheetUrl = data.sheetUrl; safeStorage.set(KEYS.SHEET_URL, data.sheetUrl); }
@@ -3261,6 +3552,14 @@
             fEl.addEventListener('change', clearSaveStatus);
           }
         });
+        var selProjEl = document.getElementById('selProject');
+        if (selProjEl) {
+          selProjEl.addEventListener('change', function () {
+            if (this.value && state.pendingProjectMemo && !state.pendingProjectMemo.autoAddedId) {
+              clearPendingProjectMemo();
+            }
+          });
+        }
         renderBadges();
         renderSelects();
         renderRecords();
