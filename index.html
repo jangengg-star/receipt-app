@@ -927,7 +927,7 @@
     <!-- Header -->
     <header class="app-header">
       <div class="header-top">
-        <h1 class="app-title">법인카드 영수증 정리 <span class="ver-tag">v2.4</span></h1>
+        <h1 class="app-title">법인카드 영수증 정리 <span class="ver-tag">v2.5</span></h1>
         <div class="badge-group">
           <button type="button" id="badgeAi" class="status-badge" onclick="openModal('modalApi')">AI 미연결</button>
           <button type="button" id="badgeSheet" class="status-badge" onclick="openModal('modalSheet')">시트 미연결</button>
@@ -987,8 +987,9 @@
           <img id="previewImg" alt="영수증 미리보기" />
         </div>
         <div class="preview-bar">
-          <button type="button" id="btnReanalyze" class="btn btn-primary btn-sm" style="flex:1" onclick="analyzeCurrentImage()">AI 다시 판독</button>
-          <button type="button" class="btn btn-secondary btn-sm" onclick="clearCurrentImage()">사진 지우기</button>
+          <button type="button" id="btnReanalyze" class="btn btn-primary btn-sm" style="flex:1" onclick="analyzeCurrentImage(false)">빠른 재판독</button>
+          <button type="button" id="btnPrecision" class="btn btn-soft btn-sm" style="flex:1" onclick="analyzeCurrentImage(true)">정밀 재판독</button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="clearCurrentImage()">지우기</button>
         </div>
       </div>
 
@@ -1191,10 +1192,18 @@
         <div class="field">
           <label class="label" for="selModel">Gemini 판독 모델</label>
           <select id="selModel" class="control">
-            <option value="gemini-flash-latest">gemini-flash-latest (기본 · 권장)</option>
-            <option value="gemini-flash-lite-latest">gemini-flash-lite-latest</option>
-            <option value="gemini-2.5-flash">gemini-2.5-flash</option>
-            <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite</option>
+            <option value="gemini-flash-lite-latest">gemini-flash-lite-latest (초고속 · 가장 빠름)</option>
+            <option value="gemini-flash-latest">gemini-flash-latest (균형 · 권장)</option>
+            <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite (초고속)</option>
+            <option value="gemini-2.5-flash">gemini-2.5-flash (정밀)</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label class="label" for="selSpeedMode">판독 속도 모드</label>
+          <select id="selSpeedMode" class="control">
+            <option value="fast">초고속 모드 (권장 · 추론 끄기 + 1024px 압축)</option>
+            <option value="precision">정밀 모드 (고화질 1600px · 흐린 영수증용)</option>
           </select>
         </div>
 
@@ -1326,6 +1335,7 @@
       var KEYS = {
         API_KEY: 'crm_gemini_api_key',
         MODEL: 'crm_gemini_model',
+        SPEED_MODE: 'crm_speed_mode',
         SHEET_URL: 'crm_sheet_webapp_url',
         PROJECTS: 'crm_projects_v2',
         PAYMENTS: 'crm_payments_v2',
@@ -1389,6 +1399,7 @@
       var state = {
         apiKey: '',
         model: 'gemini-flash-latest',
+        speedMode: 'fast',
         sheetUrl: '',
         projects: [],
         payments: [],
@@ -1397,7 +1408,9 @@
         editingProjectId: null,
         editingPaymentId: null,
         editingSupplierIdx: null,
+        currentImageFile: null,
         currentImageBase64: '',
+        currentImageHiBase64: '',
         currentImageMime: 'image/jpeg'
       };
 
@@ -1513,6 +1526,7 @@
         state.apiKey = readFirstExisting([KEYS.API_KEY, 'gemini_api_key', 'apiKey', 'receipt_api_key']);
         state.model = readFirstExisting([KEYS.MODEL, 'gemini_model', 'receipt_model']) || 'gemini-flash-latest';
         if (MODEL_FALLBACKS.indexOf(state.model) === -1) state.model = 'gemini-flash-latest';
+        state.speedMode = readFirstExisting([KEYS.SPEED_MODE]) || 'fast';
         state.sheetUrl = readFirstExisting([KEYS.SHEET_URL, 'google_sheet_url', 'sheetUrl', 'receipt_sheet_url']);
 
         var rawProj = readFirstExisting([KEYS.PROJECTS, 'receipt_projects', 'projects']);
@@ -2198,6 +2212,8 @@
           document.getElementById('inpApiKey').value = state.apiKey;
           document.getElementById('inpApiKey').type = 'password';
           document.getElementById('selModel').value = state.model;
+          var speedEl = document.getElementById('selSpeedMode');
+          if (speedEl) speedEl.value = state.speedMode || 'fast';
           setStatusBox('apiTestStatus', '', '');
         } else if (id === 'modalSheet') {
           document.getElementById('inpSheetUrl').value = state.sheetUrl;
@@ -2506,6 +2522,13 @@
         try { data = JSON.parse(text); } catch (e) {}
         if (!res.ok) {
           var errMsg = (data && data.error && data.error.message) ? data.error.message : ('HTTP ' + res.status);
+          // Auto-retry once without thinkingConfig if a model/route does not support thinkingBudget
+          if (res.status === 400 && payload && payload.generationConfig && payload.generationConfig.thinkingConfig &&
+              /thinking|unknown name/i.test(errMsg)) {
+            var safePayload = JSON.parse(JSON.stringify(payload));
+            delete safePayload.generationConfig.thinkingConfig;
+            return await fetchGeminiEndpoint(url, apiKey, safePayload);
+          }
           var err = new Error(errMsg);
           err.status = res.status;
           throw err;
@@ -2605,14 +2628,18 @@
       window.saveApiSettings = function () {
         var key = document.getElementById('inpApiKey').value.trim();
         var model = document.getElementById('selModel').value;
+        var speedEl = document.getElementById('selSpeedMode');
+        var speedMode = speedEl ? speedEl.value : 'fast';
         state.apiKey = key;
         state.model = model;
+        state.speedMode = speedMode;
         if (key) {
           safeStorage.set(KEYS.API_KEY, key);
         } else {
           safeStorage.remove(KEYS.API_KEY);
         }
         safeStorage.set(KEYS.MODEL, model);
+        safeStorage.set(KEYS.SPEED_MODE, speedMode);
         renderBadges();
         showToast('API 설정이 저장되었습니다.');
         window.closeModal('modalApi');
@@ -2638,14 +2665,20 @@
         var btn = document.getElementById('btnApiTest');
         btn.disabled = true;
         try {
+          var t0 = Date.now();
           var payload = {
-            contents: [{ role: 'user', parts: [{ text: 'OK라고만 짧게 답하세요.' }] }],
-            generationConfig: { maxOutputTokens: 16, temperature: 0 }
+            contents: [{ role: 'user', parts: [{ text: 'OK' }] }],
+            generationConfig: {
+              maxOutputTokens: 8,
+              temperature: 0,
+              thinkingConfig: { thinkingBudget: 0 }
+            }
           };
           var res = await callGeminiAPI(payload, function (msg) {
             setStatusBox('apiTestStatus', 'info', msg);
           }, key, model);
-          setStatusBox('apiTestStatus', 'success', '✓ 연결 성공! (' + res.route + ' · ' + res.usedModel + ')');
+          var sec = ((Date.now() - t0) / 1000).toFixed(1);
+          setStatusBox('apiTestStatus', 'success', '✓ 연결 성공! (' + sec + '초 · ' + res.route + ' · ' + res.usedModel + ')');
         } catch (err) {
           setStatusBox('apiTestStatus', 'error', '연결 실패: ' + err.message);
         } finally {
@@ -2662,15 +2695,18 @@
         }
       };
 
-      function compressImageFile(file) {
+      function compressImageFile(file, maxSide, quality) {
+        maxSide = maxSide || 1024;
+        quality = quality || 0.72;
         return new Promise(function (resolve, reject) {
-          var reader = new FileReader();
-          reader.onerror = function () { reject(new Error('이미지 파일을 읽지 못했습니다.')); };
-          reader.onload = function (ev) {
+          var objectUrl = null;
+          function decodeFromSrc(src) {
             var img = new Image();
-            img.onerror = function () { reject(new Error('이미지 디코딩에 실패했습니다.')); };
+            img.onerror = function () {
+              if (objectUrl) { try { URL.revokeObjectURL(objectUrl); } catch (e) {} }
+              reject(new Error('이미지 디코딩에 실패했습니다.'));
+            };
             img.onload = function () {
-              var maxSide = 1600;
               var w = img.naturalWidth || img.width;
               var h = img.naturalHeight || img.height;
               if (w > maxSide || h > maxSide) {
@@ -2685,12 +2721,24 @@
               ctx.fillStyle = '#ffffff';
               ctx.fillRect(0, 0, w, h);
               ctx.drawImage(img, 0, 0, w, h);
-              var dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+              if (objectUrl) { try { URL.revokeObjectURL(objectUrl); } catch (e) {} }
+              var dataUrl = canvas.toDataURL('image/jpeg', quality);
               var base64 = dataUrl.split(',')[1] || '';
               resolve({ dataUrl: dataUrl, base64: base64, mime: 'image/jpeg' });
             };
-            img.src = ev.target.result;
-          };
+            img.src = src;
+          }
+
+          if (window.URL && URL.createObjectURL) {
+            try {
+              objectUrl = URL.createObjectURL(file);
+              decodeFromSrc(objectUrl);
+              return;
+            } catch (e) {}
+          }
+          var reader = new FileReader();
+          reader.onerror = function () { reject(new Error('이미지 파일을 읽지 못했습니다.')); };
+          reader.onload = function (ev) { decodeFromSrc(ev.target.result); };
           reader.readAsDataURL(file);
         });
       }
@@ -2702,20 +2750,30 @@
         try { inputEl.value = ''; } catch (e) {}
         clearSaveStatus();
         try {
-          setStatusBox('aiStatusBox', 'info', '영수증 이미지 최적화 중...');
-          var imgData = await compressImageFile(file);
-          state.currentImageBase64 = imgData.base64;
+          var usePrecision = state.speedMode === 'precision';
+          state.currentImageFile = file;
+          state.currentImageBase64 = '';
+          state.currentImageHiBase64 = '';
+          setStatusBox('aiStatusBox', 'info', '영수증 이미지 빠르게 최적화 중...');
+          var imgData = await compressImageFile(file, usePrecision ? 1600 : 1024, usePrecision ? 0.84 : 0.72);
+          if (usePrecision) {
+            state.currentImageHiBase64 = imgData.base64;
+          } else {
+            state.currentImageBase64 = imgData.base64;
+          }
           state.currentImageMime = imgData.mime;
           document.getElementById('previewImg').src = imgData.dataUrl;
           document.getElementById('previewWrap').classList.add('show');
-          await window.analyzeCurrentImage();
+          await window.analyzeCurrentImage(usePrecision);
         } catch (err) {
           setStatusBox('aiStatusBox', 'error', err.message);
         }
       };
 
       window.clearCurrentImage = function () {
+        state.currentImageFile = null;
         state.currentImageBase64 = '';
+        state.currentImageHiBase64 = '';
         document.getElementById('previewImg').src = '';
         document.getElementById('previewWrap').classList.remove('show');
         setStatusBox('aiStatusBox', '', '');
@@ -2731,8 +2789,9 @@
         return JSON.parse(cleaned);
       }
 
-      window.analyzeCurrentImage = async function () {
-        if (!state.currentImageBase64) {
+      window.analyzeCurrentImage = async function (forcePrecision) {
+        var isPrecision = typeof forcePrecision === 'boolean' ? forcePrecision : (state.speedMode === 'precision');
+        if (!state.currentImageFile && !state.currentImageBase64 && !state.currentImageHiBase64) {
           showToast('먼저 영수증 사진을 올려 주세요.');
           return;
         }
@@ -2742,52 +2801,63 @@
         }
 
         clearSaveStatus();
-        var btn = document.getElementById('btnReanalyze');
-        if (btn) btn.disabled = true;
+        var btnFast = document.getElementById('btnReanalyze');
+        var btnPrec = document.getElementById('btnPrecision');
+        if (btnFast) btnFast.disabled = true;
+        if (btnPrec) btnPrec.disabled = true;
 
-        var projSummary = state.projects.map(function (p) { return formatProjectLabel(p); }).join(', ');
-        var supSummary = state.suppliers.join(', ');
-
-        var prompt = [
-          '이 이미지는 한국 법인카드 영수증 또는 거래명세서입니다.',
-          '아래 JSON 형식으로만 정확히 추출하고 다른 설명은 절대 쓰지 마세요.',
-          '{',
-          '  "projectCode": "영수증 여백에 손글씨나 메모로 적힌 공사번호 (예: RZ26-001). 없으면 빈 문자열",',
-          '  "projectHint": "손글씨나 메모로 적힌 현장명/프로젝트명. 없으면 빈 문자열",',
-          '  "cardNumber": "영수증에 인쇄된 카드번호 16자리 (별표 * 포함 그대로, 예: 4289-09**-****-1234). 없으면 빈 문자열",',
-          '  "paymentType": "카드/현금/계좌이체/정기결제 중 하나",',
-          '  "merchant": "가맹점명 또는 공급업체 상호명",',
-          '  "date": "결제일자 YYYY-MM-DD 형식",',
-          '  "amount": 132000,',
-          '  "memo": "주요 품목명 또는 거래 내용 요약 (예: 탭가공, 식대)"',
-          '}',
-          '참고 등록 프로젝트 목록: ' + (projSummary || '없음'),
-          '참고 등록 공급업체 목록: ' + (supSummary || '없음')
-        ].join('\n');
-
-        var payload = {
-          contents: [{
-            role: 'user',
-            parts: [
-              { text: prompt },
-              { inlineData: { mimeType: state.currentImageMime, data: state.currentImageBase64 } }
-            ]
-          }],
-          generationConfig: {
-            temperature: 0.1
-          }
-        };
-
+        var startTime = Date.now();
         try {
+          var imageBase64 = isPrecision ? state.currentImageHiBase64 : state.currentImageBase64;
+          if (!imageBase64 && state.currentImageFile) {
+            setStatusBox('aiStatusBox', 'info', isPrecision ? '고화질(1600px) 변환 중...' : '빠른 압축(1024px) 변환 중...');
+            var encoded = await compressImageFile(state.currentImageFile, isPrecision ? 1600 : 1024, isPrecision ? 0.84 : 0.72);
+            imageBase64 = encoded.base64;
+            if (isPrecision) state.currentImageHiBase64 = imageBase64;
+            else state.currentImageBase64 = imageBase64;
+          }
+          if (!imageBase64) imageBase64 = state.currentImageBase64 || state.currentImageHiBase64;
+
+          // Keep prompt ultra-compact: send only short project codes so input tokens stay minimal
+          var codeHints = state.projects.map(function (p) { return p.code; }).filter(Boolean).slice(0, 25).join(',');
+          var prompt =
+            '한국 법인카드 영수증/거래명세서에서 JSON만 추출: ' +
+            '{"projectCode":"손글씨 공사번호(예:RZ26-001)","projectHint":"손글씨 현장/프로젝트명","cardNumber":"인쇄된 카드번호(*포함 그대로)","paymentType":"카드|현금|계좌이체|정기결제","merchant":"가맹점/공급업체명","date":"YYYY-MM-DD","amount":숫자,"memo":"주요 품목 요약"}. ' +
+            '없는 값은 빈 문자열. ' +
+            (codeHints ? ('공사번호 참고:' + codeHints) : '');
+
+          var genConfig = {
+            temperature: 0,
+            maxOutputTokens: 280,
+            responseMimeType: 'application/json'
+          };
+          if (!isPrecision) {
+            genConfig.thinkingConfig = { thinkingBudget: 0 };
+          }
+
+          var payload = {
+            contents: [{
+              role: 'user',
+              parts: [
+                { text: prompt },
+                { inlineData: { mimeType: state.currentImageMime, data: imageBase64 } }
+              ]
+            }],
+            generationConfig: genConfig
+          };
+
           var res = await callGeminiAPI(payload, function (msg) {
             setStatusBox('aiStatusBox', 'info', msg);
           });
           var parsed = extractJsonFromText(res.text);
-          applyOcrResult(parsed, res.route + ' · ' + res.usedModel);
+          var elapsedSec = ((Date.now() - startTime) / 1000).toFixed(1);
+          var modeLabel = isPrecision ? '정밀' : '초고속';
+          applyOcrResult(parsed, elapsedSec + '초 · ' + modeLabel + ' · ' + res.usedModel);
         } catch (err) {
           setStatusBox('aiStatusBox', 'error', 'AI 판독 실패: ' + err.message);
         } finally {
-          if (btn) btn.disabled = false;
+          if (btnFast) btnFast.disabled = false;
+          if (btnPrec) btnPrec.disabled = false;
         }
       };
 
