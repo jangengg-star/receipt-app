@@ -1074,7 +1074,7 @@
     <!-- Header -->
     <header class="app-header">
       <div class="header-top">
-        <h1 class="app-title">법인카드 영수증 정리 <span class="ver-tag">v2.9</span></h1>
+        <h1 class="app-title">법인카드 영수증 정리 <span class="ver-tag">v2.10</span></h1>
         <div class="badge-group">
           <button type="button" id="badgeAi" class="status-badge" onclick="openModal('modalApi')">AI 미연결</button>
           <button type="button" id="badgeSheet" class="status-badge" onclick="openModal('modalSheet')">시트 미연결</button>
@@ -2072,7 +2072,8 @@
           for (var i = 0; i < state.projects.length; i++) {
             var p = state.projects[i];
             var pCode = normalizeCode(p.code);
-            if (pCode && (targetCode === pCode || normCombined.indexOf(pCode) !== -1)) {
+            if (!pCode) continue;
+            if ((targetCode && targetCode === pCode) || (pCode.length >= 4 && normCombined.indexOf(pCode) !== -1)) {
               return { project: p, reason: '공사번호(' + p.code + ') 정확 일치' };
             }
           }
@@ -3361,13 +3362,12 @@
           }
           if (!imageBase64) imageBase64 = state.currentImageBase64 || state.currentImageHiBase64;
 
-          // Keep prompt ultra-compact: send only short project codes so input tokens stay minimal
-          var codeHints = state.projects.map(function (p) { return p.code; }).filter(Boolean).slice(0, 25).join(',');
+          // Do NOT inject registered project codes or concrete examples into the prompt,
+          // otherwise lightweight models hallucinate a listed code when no code is written on the receipt.
           var prompt =
-            '한국 법인카드 영수증/거래명세서에서 JSON만 추출: ' +
-            '{"projectCode":"손글씨 공사번호(예:RZ26-001)","projectHint":"손글씨 현장/프로젝트명","cardNumber":"인쇄된 카드번호(*포함 그대로)","paymentType":"카드|현금|계좌이체|정기결제","merchant":"가맹점/공급업체명","date":"YYYY-MM-DD","time":"HH:MM","approvalNo":"승인번호(숫자만)","amount":숫자,"memo":"주요 품목 요약"}. ' +
-            '없는 값은 빈 문자열. ' +
-            (codeHints ? ('공사번호 참고:' + codeHints) : '');
+            '한국 법인카드 영수증/거래명세서 이미지에서 실제 보이는 글자만 JSON으로 추출(추측·생성 금지): ' +
+            '{"projectCode":"이미지에 직접 적힌 공사번호(영문+숫자-숫자 형태)만 그대로 추출. 안 보이면 반드시 빈 문자열. 단말기·승인·사업자·가맹점번호 제외","projectHint":"여백에 손글씨나 비고로 적힌 현장명/프로젝트명만 그대로 추출(없으면 빈 문자열)","cardNumber":"인쇄된 카드번호(*포함 그대로)","paymentType":"카드|현금|계좌이체|정기결제","merchant":"가맹점/공급업체명","date":"YYYY-MM-DD","time":"HH:MM","approvalNo":"승인번호(숫자만)","amount":숫자,"memo":"품목 또는 하단 손글씨 적요 요약"}. ' +
+            '이미지에 없는 항목은 반드시 빈 문자열("")로 출력.';
 
           var genConfig = {
             temperature: 0,
@@ -3416,7 +3416,8 @@
         var projMatch = matchProject(data.projectCode, data.projectHint);
         if (projMatch.project) {
           document.getElementById('selProject').value = projMatch.project.id;
-          document.getElementById('noteProject').textContent = '✓ 자동 매칭: ' + projMatch.reason;
+          var recognizedProjText = [data.projectCode, data.projectHint].filter(Boolean).join(' / ');
+          document.getElementById('noteProject').textContent = '✓ 자동 매칭: ' + projMatch.reason + (recognizedProjText ? (' · 인식: ' + recognizedProjText) : '');
         } else if (data.projectCode || data.projectHint) {
           var memoInfo = parseUnmatchedMemo(data.projectCode, data.projectHint);
           if (state.autoAddProject) {
