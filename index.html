@@ -700,6 +700,26 @@
       font-weight: 800;
     }
 
+    .pending-sync-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-border);
+      color: var(--warn-text);
+      margin-bottom: 12px;
+      font-size: 13px;
+      font-weight: 700;
+      flex-wrap: wrap;
+    }
+
+    .pending-sync-bar.show {
+      display: flex;
+    }
+
     .record-list {
       display: flex;
       flex-direction: column;
@@ -1171,7 +1191,7 @@
     <!-- Header -->
     <header class="app-header">
       <div class="header-top">
-        <h1 class="app-title">법인카드 영수증 정리 <span class="ver-tag">v2.14</span></h1>
+        <h1 class="app-title">법인카드 영수증 정리 <span class="ver-tag">v2.15</span></h1>
         <div class="badge-group">
           <button type="button" id="badgeAi" class="status-badge" onclick="openModal('modalApi')">AI 미연결</button>
           <button type="button" id="badgeSheet" class="status-badge" onclick="openModal('modalSheet')">시트 미연결</button>
@@ -1332,7 +1352,8 @@
           <span class="step-num">3</span>
           <h2 class="section-title">저장된 지출 내역</h2>
         </div>
-        <div style="display:flex;gap:6px;">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
+          <button type="button" id="btnVerifySheet" class="btn btn-soft btn-xs" onclick="verifyRecordsWithSheet(false)">시트 대조</button>
           <button type="button" class="btn btn-primary btn-xs" onclick="exportRecordsXLSX()">엑셀 저장</button>
           <button type="button" class="btn btn-soft btn-xs" onclick="exportRecordsCSV()">CSV</button>
         </div>
@@ -1348,6 +1369,13 @@
         <span id="summaryCount">총 0건</span>
         <span id="summaryTotal" class="summary-total">0원</span>
       </div>
+
+      <div id="pendingSyncBar" class="pending-sync-bar">
+        <span id="pendingSyncText">시트 미전송 0건</span>
+        <button type="button" id="btnQuickSyncPending" class="btn btn-primary btn-xs" onclick="syncPendingRecordsFromList()">미전송 일괄 전송</button>
+      </div>
+
+      <div id="syncListStatus" class="status-box" style="margin-top:0;margin-bottom:12px;"></div>
 
       <div id="recordList" class="record-list"></div>
     </section>
@@ -1538,9 +1566,10 @@
           <button type="button" id="btnSheetTest" class="btn btn-secondary" onclick="testSheetConnection()">연결 테스트</button>
         </div>
         <div class="two-col-eq">
-          <button type="button" class="btn btn-soft btn-sm" onclick="syncPendingRecords()">미전송 내역 일괄 전송</button>
-          <button type="button" class="btn btn-danger-soft btn-sm" onclick="deleteSheetUrl()">시트 주소 삭제</button>
+          <button type="button" class="btn btn-soft btn-sm" onclick="verifyRecordsWithSheet(false, 'sheetTestStatus')">시트 상태 대조</button>
+          <button type="button" class="btn btn-soft btn-sm" onclick="syncPendingRecords()">미전송 일괄 전송</button>
         </div>
+        <button type="button" class="btn btn-danger-soft btn-sm btn-full" onclick="deleteSheetUrl()">시트 주소 삭제</button>
 
         <div class="sub-card" style="margin-top:14px;">
           <div class="sub-card-title">
@@ -1695,31 +1724,96 @@
       ];
 
       var APPS_SCRIPT_TEMPLATE = [
-        'function doGet(e) {',
-        '  return ContentService.createTextOutput(JSON.stringify({ ok: true, message: "연결 정상" }))',
-        '    .setMimeType(ContentService.MimeType.JSON);',
-        '}',
-        '',
-        'function doPost(e) {',
-        '  var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();',
-        '  var data = JSON.parse(e.postData.contents);',
-        '  if (sheet.getLastRow() === 0) {',
-        '    sheet.appendRow(["등록일시", "결제일자", "공사번호", "프로젝트명", "계정과목", "결제수단", "가맹점/공급업체", "합계금액", "품목/적요"]);',
-        '  }',
-        '  sheet.appendRow([',
-        '    new Date(),',
-        '    data.date || "",',
-        '    data.projectCode || "",',
-        '    data.projectLabel || "",',
-        '    data.category || "",',
-        '    data.paymentLabel || "",',
-        '    data.merchant || "",',
-        '    (data.amount === "" || data.amount == null ? "" : Number(data.amount)),',
-        '    data.memo || ""',
-        '  ]);',
-        '  return ContentService.createTextOutput(JSON.stringify({ ok: true }))',
-        '    .setMimeType(ContentService.MimeType.JSON);',
-        '}'
+        "const SHEET_RECEIPTS = '영수증내역';",
+        "const SHEET_SETTINGS = '앱설정';",
+        "",
+        "function getOrCreateSheets() {",
+        "  const ss = SpreadsheetApp.getActiveSpreadsheet();",
+        "  let rSheet = ss.getSheetByName(SHEET_RECEIPTS);",
+        "  if (!rSheet) {",
+        "    rSheet = ss.insertSheet(SHEET_RECEIPTS);",
+        "    rSheet.appendRow([",
+        "      'ID', '결제일', '공사번호', '프로젝트명', '결제수단',",
+        "      '가맹점명', '합계금액', '공급가액', '부가세', '계정과목',",
+        "      '손글씨메모', '비고', '금액상태', '등록일시', '원본데이터'",
+        "    ]);",
+        "    rSheet.getRange(1, 1, 1, 15).setFontWeight('bold').setBackground('#f1f5f9');",
+        "    rSheet.setFrozenRows(1);",
+        "  }",
+        "  let sSheet = ss.getSheetByName(SHEET_SETTINGS);",
+        "  if (!sSheet) {",
+        "    sSheet = ss.insertSheet(SHEET_SETTINGS);",
+        "    sSheet.appendRow(['설정키', '설정데이터', '수정일시']);",
+        "    sSheet.getRange(1, 1, 1, 3).setFontWeight('bold').setBackground('#f1f5f9');",
+        "    sSheet.setFrozenRows(1);",
+        "  }",
+        "  return { rSheet, sSheet };",
+        "}",
+        "",
+        "function parseNum(v) {",
+        "  if (typeof v === 'number') return isFinite(v) ? Math.round(v) : 0;",
+        "  var s = String(v || '').replace(/[,원\s]/g, '').replace(/[^\d.-]/g, '');",
+        "  var n = Number(s);",
+        "  return isFinite(n) ? Math.round(n) : 0;",
+        "}",
+        "",
+        "function doGet(e) {",
+        "  const { rSheet } = getOrCreateSheets();",
+        "  const lastRow = rSheet.getLastRow();",
+        "  const ids = [];",
+        "  if (lastRow >= 2) {",
+        "    const vals = rSheet.getRange(2, 1, lastRow - 1, 1).getValues();",
+        "    for (let i = 0; i < vals.length; i++) {",
+        "      const v = String(vals[i][0] || '').trim();",
+        "      if (v) ids.push(v);",
+        "    }",
+        "  }",
+        "  return ContentService",
+        "    .createTextOutput(JSON.stringify({ ok: true, message: '연결 정상', count: ids.length, ids: ids }))",
+        "    .setMimeType(ContentService.MimeType.JSON);",
+        "}",
+        "",
+        "function doPost(e) {",
+        "  try {",
+        "    const { rSheet } = getOrCreateSheets();",
+        "    const payload = JSON.parse(e.postData.contents);",
+        "    const r = payload.receipt || payload.record || payload;",
+        "    const id = String(r.id || ('rcpt-' + Date.now()));",
+        "    const noAmount = Boolean(r.noAmount || r.amount === '' || r.amount == null);",
+        "    const amount = noAmount ? '' : parseNum(r.amount);",
+        "    const supply = noAmount ? '' : Math.round(amount / 1.1);",
+        "    const vat = noAmount ? '' : (amount - supply);",
+        "    const rowValues = [",
+        "      id, r.date || '', r.projectCode || r.projectNo || '',",
+        "      r.projectLabel || r.projectName || r.project || '',",
+        "      r.paymentLabel || r.paymentMethod || r.payment || '',",
+        "      r.merchant || r.supplier || '', amount, supply, vat,",
+        "      r.category || r.accountCategory || '',",
+        "      r.handwriting || r.projectHint || '', r.memo || '',",
+        "      noAmount ? '금액미입력' : '입력완료', new Date(), JSON.stringify(r)",
+        "    ];",
+        "    const lastRow = rSheet.getLastRow();",
+        "    let updated = false;",
+        "    if (lastRow >= 2) {",
+        "      const ids = rSheet.getRange(2, 1, lastRow - 1, 1).getValues();",
+        "      for (let i = 0; i < ids.length; i++) {",
+        "        if (String(ids[i][0]) === id) {",
+        "          rSheet.getRange(i + 2, 1, 1, 15).setValues([rowValues]);",
+        "          updated = true;",
+        "          break;",
+        "        }",
+        "      }",
+        "    }",
+        "    if (!updated) rSheet.appendRow(rowValues);",
+        "    return ContentService",
+        "      .createTextOutput(JSON.stringify({ ok: true, id: id, updated: updated }))",
+        "      .setMimeType(ContentService.MimeType.JSON);",
+        "  } catch (err) {",
+        "    return ContentService",
+        "      .createTextOutput(JSON.stringify({ ok: false, error: String(err) }))",
+        "      .setMimeType(ContentService.MimeType.JSON);",
+        "  }",
+        "}"
       ].join('\n');
 
       /* ---------------- App State ---------------- */
@@ -3033,6 +3127,18 @@
         document.getElementById('summaryCount').textContent = '총 ' + filtered.length + '건';
         document.getElementById('summaryTotal').textContent = formatNumber(total) + '원';
 
+        var totalPending = state.records.filter(function (rec) { return !rec.synced; }).length;
+        var pendingBar = document.getElementById('pendingSyncBar');
+        var pendingTxt = document.getElementById('pendingSyncText');
+        if (pendingBar && pendingTxt) {
+          if (state.sheetUrl && totalPending > 0) {
+            pendingTxt.textContent = '⚠️ 시트에 미전송된 내역 ' + totalPending + '건이 있습니다';
+            pendingBar.classList.add('show');
+          } else {
+            pendingBar.classList.remove('show');
+          }
+        }
+
         var wrap = document.getElementById('recordList');
         if (!filtered.length) {
           wrap.innerHTML = '<div class="empty-state">저장된 지출 내역이 없습니다.</div>';
@@ -4173,19 +4279,103 @@
       };
 
       async function sendToGoogleSheet(record) {
-        if (!state.sheetUrl) return false;
+        if (!state.sheetUrl) return { ok: false, error: '구글시트 URL이 설정되지 않았습니다.' };
         try {
-          await fetch(state.sheetUrl, {
+          var res = await fetch(state.sheetUrl, {
             method: 'POST',
-            mode: 'no-cors',
+            mode: 'cors',
+            redirect: 'follow',
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
             body: JSON.stringify(record)
           });
-          return true;
+          var text = await res.text();
+          var data = null;
+          try { data = JSON.parse(text); } catch (e) {}
+          if (res.ok && data && data.ok === true) {
+            return { ok: true, data: data };
+          }
+          var errDetail = (data && data.error) ? data.error : ('응답 확인 실패 (HTTP ' + res.status + ')');
+          return { ok: false, error: errDetail };
         } catch (err) {
-          return false;
+          return { ok: false, error: '시트 서버 응답을 확인할 수 없습니다 (배포 권한 "모든 사용자" 및 네트워크 확인 필요)' };
         }
       }
+
+      async function fetchSheetRecordIds(targetUrl) {
+        var url = String(targetUrl || state.sheetUrl || '').trim();
+        if (!url) throw new Error('구글시트 URL이 설정되지 않았습니다.');
+        var sep = url.indexOf('?') === -1 ? '?' : '&';
+        var res = await fetch(url + sep + 'action=ids&t=' + Date.now(), {
+          method: 'GET',
+          mode: 'cors',
+          redirect: 'follow'
+        });
+        var text = await res.text();
+        var data = null;
+        try { data = JSON.parse(text); } catch (e) {}
+        if (!res.ok || !data || data.ok !== true) {
+          throw new Error('시트 응답 확인 실패 (HTTP ' + res.status + ') · Apps Script 배포 권한을 "모든 사용자"로 확인해 주세요.');
+        }
+        return data;
+      }
+
+      window.verifyRecordsWithSheet = async function (silent, statusBoxId) {
+        var targetBox = statusBoxId || 'syncListStatus';
+        var url = (statusBoxId === 'sheetTestStatus' ? (document.getElementById('inpSheetUrl').value.trim() || state.sheetUrl) : state.sheetUrl);
+        if (!url) {
+          if (!silent) showToast('구글시트 URL을 먼저 설정해 주세요.');
+          return;
+        }
+        var btn = document.getElementById('btnVerifySheet');
+        if (btn && !silent) btn.disabled = true;
+        if (!silent) setStatusBox(targetBox, 'info', '실제 구글시트 데이터와 전송 상태를 대조 중...');
+
+        try {
+          var data = await fetchSheetRecordIds(url);
+          if (!Array.isArray(data.ids)) {
+            if (!silent) {
+              setStatusBox(targetBox, 'warn', '시트 연결은 정상이지만 목록 대조 기능(doGet ids)이 아직 Apps Script에 반영되지 않았습니다. [구글시트] 메뉴의 최신 코드를 배포해 주세요.');
+            }
+            return;
+          }
+
+          var idSet = {};
+          for (var i = 0; i < data.ids.length; i++) {
+            idSet[String(data.ids[i]).trim()] = true;
+          }
+
+          var syncedCount = 0;
+          var unsyncedCount = 0;
+          var changedCount = 0;
+          for (var j = 0; j < state.records.length; j++) {
+            var rec = state.records[j];
+            var existsInSheet = !!idSet[String(rec.id || '').trim()];
+            if (!!rec.synced !== existsInSheet) {
+              rec.synced = existsInSheet;
+              changedCount++;
+            }
+            if (existsInSheet) syncedCount++;
+            else unsyncedCount++;
+          }
+
+          if (changedCount > 0) persistRecords();
+          renderRecords();
+
+          if (!silent) {
+            if (unsyncedCount > 0) {
+              setStatusBox(targetBox, 'warn', '대조 완료: 시트 저장 확인 ' + syncedCount + '건 · 시트에 없는 미전송 ' + unsyncedCount + '건 발견 (아래 [미전송 일괄 전송]으로 보낼 수 있습니다)');
+            } else {
+              setStatusBox(targetBox, 'success', '✓ 대조 완료: 앱의 ' + syncedCount + '건 모두 구글시트에 정상 저장되어 있습니다.');
+            }
+          }
+        } catch (err) {
+          if (!silent) {
+            setStatusBox(targetBox, 'error', '시트 대조 실패: ' + err.message);
+          }
+        } finally {
+          if (btn && !silent) btn.disabled = false;
+        }
+      };
 
       window.submitRecord = async function (forceSave) {
         if (state.isSubmitting) return;
@@ -4257,9 +4447,12 @@
           synced: false
         };
 
+        var sheetErr = '';
         if (state.sheetUrl) {
-          setStatusBox('saveStatusBox', 'info', '구글시트로 전송 중...');
-          record.synced = await sendToGoogleSheet(record);
+          setStatusBox('saveStatusBox', 'info', '구글시트 전송 및 저장 확인 중...');
+          var sendRes = await sendToGoogleSheet(record);
+          record.synced = !!(sendRes && sendRes.ok);
+          if (!record.synced && sendRes && sendRes.error) sheetErr = sendRes.error;
         }
 
         if (editId) {
@@ -4280,10 +4473,11 @@
 
         var savedDesc = record.merchant + ' · ' + formatRecordAmountText(record);
         if (state.sheetUrl && record.synced) {
-          setStatusBox('saveStatusBox', 'success', '✓ 이전 건 저장 및 구글시트 전송 완료! (' + savedDesc + ')', 5000);
-          showToast('저장·전송 완료 (' + savedDesc + ')');
+          setStatusBox('saveStatusBox', 'success', '✓ 이전 건 저장 및 구글시트 기록 확인 완료! (' + savedDesc + ')', 5000);
+          showToast('저장·전송 확인 완료 (' + savedDesc + ')');
         } else if (state.sheetUrl && !record.synced) {
-          setStatusBox('saveStatusBox', 'warn', '기기에 저장되었으나 구글시트 전송에 실패했습니다. 아래 내역에서 다시 전송할 수 있습니다.');
+          setStatusBox('saveStatusBox', 'warn', '기기에만 저장됨(미전송) · 시트 기록 실패: ' + (sheetErr || '응답 없음') + ' — 아래 내역에서 다시 전송해 주세요.');
+          showToast('시트 전송 실패 · 미전송 상태로 저장됨');
         } else {
           setStatusBox('saveStatusBox', 'success', '✓ 기기에 저장되었습니다 (' + savedDesc + ' · 시트 미연결)', 5000);
           showToast('지출 내역이 저장되었습니다.');
@@ -4343,14 +4537,17 @@
         }
         var r = state.records.find(function (item) { return item.id === id; });
         if (!r) return;
-        var ok = await sendToGoogleSheet(r);
-        if (ok) {
+        setStatusBox('syncListStatus', 'info', '"' + r.merchant + '" 구글시트 전송 확인 중...');
+        var res = await sendToGoogleSheet(r);
+        if (res && res.ok) {
           r.synced = true;
           persistRecords();
           renderRecords();
-          showToast('구글시트로 전송되었습니다.');
+          setStatusBox('syncListStatus', 'success', '✓ "' + r.merchant + '" 구글시트 저장 확인 완료!');
+          showToast('구글시트 전송이 확인되었습니다.');
         } else {
-          showToast('전송 실패 · 시트 URL을 확인해 주세요.');
+          setStatusBox('syncListStatus', 'error', '전송 실패: ' + ((res && res.error) || '시트 응답 없음'));
+          showToast('전송 실패 · 미전송 상태 유지');
         }
       };
 
@@ -4364,6 +4561,9 @@
         renderRecords();
         showToast('구글시트 설정이 저장되었습니다.');
         window.closeModal('modalSheet');
+        if (url && state.records.length) {
+          window.verifyRecordsWithSheet(true);
+        }
       };
 
       window.deleteSheetUrl = function () {
@@ -4387,49 +4587,62 @@
         btn.disabled = true;
         setStatusBox('sheetTestStatus', 'info', '구글시트 웹 앱 연결 확인 중...');
         try {
-          var res = await fetch(url, { method: 'GET' });
-          if (res.ok) {
-            setStatusBox('sheetTestStatus', 'success', '✓ 구글시트 웹 앱 연결 정상!');
-          } else {
-            setStatusBox('sheetTestStatus', 'warn', '응답 코드 ' + res.status + ' · Apps Script 배포 권한을 "모든 사용자"로 확인해 주세요.');
-          }
+          var data = await fetchSheetRecordIds(url);
+          var countMsg = typeof data.count === 'number' ? (' · 현재 시트 ' + data.count + '건 확인됨') : '';
+          setStatusBox('sheetTestStatus', 'success', '✓ 구글시트 웹 앱 연결 정상!' + countMsg);
         } catch (err) {
-          // CORS fallback check with no-cors
-          try {
-            await fetch(url, { method: 'GET', mode: 'no-cors' });
-            setStatusBox('sheetTestStatus', 'success', '✓ 웹 앱 주소 접근 가능 (저장 후 테스트 영수증을 전송해 확인하세요).');
-          } catch (err2) {
-            setStatusBox('sheetTestStatus', 'error', '연결 실패: URL 형식을 확인해 주세요.');
-          }
+          setStatusBox('sheetTestStatus', 'error', '연결 실패: ' + err.message);
         } finally {
           btn.disabled = false;
         }
       };
 
-      window.syncPendingRecords = async function () {
-        var url = document.getElementById('inpSheetUrl').value.trim() || state.sheetUrl;
+      async function runBatchSyncPending(statusBoxId) {
+        var url = (statusBoxId === 'sheetTestStatus' ? (document.getElementById('inpSheetUrl').value.trim() || state.sheetUrl) : state.sheetUrl);
         if (!url) {
-          setStatusBox('sheetTestStatus', 'error', '구글시트 URL을 먼저 입력하고 저장해 주세요.');
+          setStatusBox(statusBoxId, 'error', '구글시트 URL을 먼저 입력하고 저장해 주세요.');
           return;
         }
         state.sheetUrl = url;
         var pending = state.records.filter(function (r) { return !r.synced; });
         if (!pending.length) {
-          setStatusBox('sheetTestStatus', 'info', '미전송 내역이 없습니다.');
+          setStatusBox(statusBoxId, 'info', '미전송 내역이 없습니다.');
           return;
         }
         var okCount = 0;
-        setStatusBox('sheetTestStatus', 'info', '미전송 ' + pending.length + '건 전송 중...');
-        for (var i = 0; i < pending.length; i++) {
-          var ok = await sendToGoogleSheet(pending[i]);
-          if (ok) {
-            pending[i].synced = true;
-            okCount++;
+        var lastErr = '';
+        var quickBtn = document.getElementById('btnQuickSyncPending');
+        if (quickBtn) quickBtn.disabled = true;
+        try {
+          for (var i = 0; i < pending.length; i++) {
+            setStatusBox(statusBoxId, 'info', '미전송 ' + (i + 1) + '/' + pending.length + '건 전송 및 확인 중...');
+            var res = await sendToGoogleSheet(pending[i]);
+            if (res && res.ok) {
+              pending[i].synced = true;
+              okCount++;
+              persistRecords();
+              renderRecords();
+            } else if (res && res.error) {
+              lastErr = res.error;
+            }
           }
+          if (okCount === pending.length) {
+            setStatusBox(statusBoxId, 'success', '✓ 미전송 ' + okCount + '건 모두 구글시트 기록 확인 완료!');
+            showToast(okCount + '건 전송 완료');
+          } else {
+            setStatusBox(statusBoxId, 'warn', okCount + '/' + pending.length + '건만 전송 성공 · 실패 원인: ' + (lastErr || '시트 응답 없음'));
+          }
+        } finally {
+          if (quickBtn) quickBtn.disabled = false;
         }
-        persistRecords();
-        renderRecords();
-        setStatusBox('sheetTestStatus', 'success', '✓ ' + okCount + '/' + pending.length + '건 전송 완료');
+      }
+
+      window.syncPendingRecords = function () {
+        return runBatchSyncPending('sheetTestStatus');
+      };
+
+      window.syncPendingRecordsFromList = function () {
+        return runBatchSyncPending('syncListStatus');
       };
 
       window.copyAppsScript = function () {
@@ -5057,6 +5270,11 @@
         renderBadges();
         renderSelects();
         renderRecords();
+        if (state.sheetUrl && state.records.length) {
+          setTimeout(function () {
+            window.verifyRecordsWithSheet(true);
+          }, 400);
+        }
       }
 
       if (document.readyState === 'loading') {
