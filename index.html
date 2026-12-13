@@ -1191,7 +1191,7 @@
     <!-- Header -->
     <header class="app-header">
       <div class="header-top">
-        <h1 class="app-title">법인카드 영수증 정리 <span class="ver-tag">v2.18</span></h1>
+        <h1 class="app-title">법인카드 영수증 정리 <span class="ver-tag">v2.19</span></h1>
         <div class="badge-group">
           <button type="button" id="badgeAi" class="status-badge" onclick="openModal('modalApi')">AI 미연결</button>
           <button type="button" id="badgeSheet" class="status-badge" onclick="openModal('modalSheet')">시트 미연결</button>
@@ -2037,19 +2037,25 @@
         }, 2500);
       }
 
-      var saveStatusTimer = null;
+      var statusBoxTimers = {};
+      function clearSyncListStatus(force) {
+        var el = document.getElementById('syncListStatus');
+        if (!el) return;
+        if (!force && el.classList.contains('info')) return;
+        setStatusBox('syncListStatus', '', '');
+      }
+
       function clearSaveStatus() {
-        clearTimeout(saveStatusTimer);
-        saveStatusTimer = null;
         setStatusBox('saveStatusBox', '', '');
+        clearSyncListStatus(false);
       }
 
       function setStatusBox(id, type, msg, autoHideMs) {
         var el = document.getElementById(id);
         if (!el) return;
-        if (id === 'saveStatusBox') {
-          clearTimeout(saveStatusTimer);
-          saveStatusTimer = null;
+        if (statusBoxTimers[id]) {
+          clearTimeout(statusBoxTimers[id]);
+          delete statusBoxTimers[id];
         }
         if (!msg) {
           el.className = 'status-box';
@@ -2058,8 +2064,9 @@
         }
         el.className = 'status-box show ' + type;
         el.textContent = msg;
-        if (id === 'saveStatusBox' && autoHideMs > 0) {
-          saveStatusTimer = setTimeout(function () {
+        if (autoHideMs > 0) {
+          statusBoxTimers[id] = setTimeout(function () {
+            delete statusBoxTimers[id];
             el.className = 'status-box';
             el.textContent = '';
           }, autoHideMs);
@@ -4358,6 +4365,7 @@
         applySkipAmountUI(false, '');
         document.getElementById('btnSubmitRecord').textContent = '지출 내역 저장 및 구글시트 전송';
         setStatusBox('saveStatusBox', '', '');
+        clearSyncListStatus(false);
         refreshDuplicateBanner();
       };
 
@@ -4567,7 +4575,7 @@
             if (unsyncedCount > 0) {
               setStatusBox(targetBox, 'warn', '대조 완료: 시트 저장 확인 ' + syncedCount + '건 · 시트에 없는 미전송 ' + unsyncedCount + '건 발견 (아래 [미전송 일괄 전송]으로 보낼 수 있습니다)');
             } else {
-              setStatusBox(targetBox, 'success', '✓ 대조 완료: 앱의 ' + syncedCount + '건 모두 구글시트에 정상 저장되어 있습니다.');
+              setStatusBox(targetBox, 'success', '✓ 대조 완료: 앱의 ' + syncedCount + '건 모두 구글시트에 정상 저장되어 있습니다.', targetBox === 'syncListStatus' ? 4500 : 0);
             }
           }
         } catch (err) {
@@ -4757,10 +4765,10 @@
             renderRecords();
             refreshDuplicateBanner();
             if (res.deleted) {
-              setStatusBox('syncListStatus', 'success', '✓ "' + target.merchant + '" 내역이 앱과 구글시트에서 함께 삭제되었습니다.');
+              setStatusBox('syncListStatus', 'success', '✓ "' + target.merchant + '" 내역이 앱과 구글시트에서 함께 삭제되었습니다.', 4500);
               showToast('앱·구글시트 동시 삭제 완료');
             } else {
-              setStatusBox('syncListStatus', 'success', '✓ "' + target.merchant + '" 내역이 삭제되었습니다. (구글시트에는 이미 없는 행)');
+              setStatusBox('syncListStatus', 'success', '✓ "' + target.merchant + '" 내역이 삭제되었습니다. (구글시트에는 이미 없는 행)', 4500);
               showToast('삭제되었습니다.');
             }
             return;
@@ -4790,7 +4798,7 @@
           r.synced = true;
           persistRecords();
           renderRecords();
-          setStatusBox('syncListStatus', 'success', '✓ "' + r.merchant + '" 구글시트 저장 확인 완료!');
+          setStatusBox('syncListStatus', 'success', '✓ "' + r.merchant + '" 구글시트 저장 확인 완료!', 4500);
           showToast('구글시트 전송이 확인되었습니다.');
         } else {
           setStatusBox('syncListStatus', 'error', '전송 실패: ' + ((res && res.error) || '시트 응답 없음'));
@@ -4878,7 +4886,7 @@
             }
           }
           if (okCount === pending.length) {
-            setStatusBox(statusBoxId, 'success', '✓ 미전송 ' + okCount + '건 모두 구글시트 기록 확인 완료!');
+            setStatusBox(statusBoxId, 'success', '✓ 미전송 ' + okCount + '건 모두 구글시트 기록 확인 완료!', statusBoxId === 'syncListStatus' ? 5000 : 0);
             showToast(okCount + '건 전송 완료');
           } else {
             setStatusBox(statusBoxId, 'warn', okCount + '/' + pending.length + '건만 전송 성공 · 실패 원인: ' + (lastErr || '시트 응답 없음'));
