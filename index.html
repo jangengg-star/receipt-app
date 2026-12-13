@@ -1191,7 +1191,7 @@
     <!-- Header -->
     <header class="app-header">
       <div class="header-top">
-        <h1 class="app-title">법인카드 영수증 정리 <span class="ver-tag">v2.15</span></h1>
+        <h1 class="app-title">법인카드 영수증 정리 <span class="ver-tag">v2.16</span></h1>
         <div class="badge-group">
           <button type="button" id="badgeAi" class="status-badge" onclick="openModal('modalApi')">AI 미연결</button>
           <button type="button" id="badgeSheet" class="status-badge" onclick="openModal('modalSheet')">시트 미연결</button>
@@ -4278,16 +4278,78 @@
         refreshDuplicateBanner();
       };
 
+      function fetchWithTimeout(url, options, timeoutMs) {
+        var ms = timeoutMs || 15000;
+        var opts = Object.assign({}, options || {});
+        var controller = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+        if (controller) opts.signal = controller.signal;
+
+        return new Promise(function (resolve, reject) {
+          var settled = false;
+          var timer = setTimeout(function () {
+            if (settled) return;
+            settled = true;
+            if (controller) {
+              try { controller.abort(); } catch (e) {}
+            }
+            var tErr = new Error('TIMEOUT');
+            tErr.isTimeout = true;
+            reject(tErr);
+          }, ms);
+
+          fetch(url, opts).then(function (res) {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            resolve(res);
+          }).catch(function (err) {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            reject(err);
+          });
+        });
+      }
+
+      async function fetchSheetRecordIds(targetUrl, timeoutMs) {
+        var url = String(targetUrl || state.sheetUrl || '').trim();
+        if (!url) throw new Error('구글시트 URL이 설정되지 않았습니다.');
+        var sep = url.indexOf('?') === -1 ? '?' : '&';
+        var res;
+        try {
+          res = await fetchWithTimeout(url + sep + 'action=ids&t=' + Date.now(), {
+            method: 'GET',
+            mode: 'cors',
+            redirect: 'follow',
+            cache: 'no-store'
+          }, timeoutMs || 12000);
+        } catch (err) {
+          if (err && (err.isTimeout || err.name === 'AbortError')) {
+            throw new Error('시트 조회 응답 시간 초과(12초) · 네트워크 상태를 확인 후 다시 시도해 주세요.');
+          }
+          throw err;
+        }
+        var text = await res.text();
+        var data = null;
+        try { data = JSON.parse(text); } catch (e) {}
+        if (!res.ok || !data || data.ok !== true) {
+          throw new Error('시트 응답 확인 실패 (HTTP ' + res.status + ') · Apps Script 배포 권한을 "모든 사용자"로 확인해 주세요.');
+        }
+        return data;
+      }
+
       async function sendToGoogleSheet(record) {
         if (!state.sheetUrl) return { ok: false, error: '구글시트 URL이 설정되지 않았습니다.' };
         try {
-          var res = await fetch(state.sheetUrl, {
+          var sep = state.sheetUrl.indexOf('?') === -1 ? '?' : '&';
+          var res = await fetchWithTimeout(state.sheetUrl + sep + 't=' + Date.now(), {
             method: 'POST',
             mode: 'cors',
             redirect: 'follow',
+            cache: 'no-store',
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
             body: JSON.stringify(record)
-          });
+          }, 15000);
           var text = await res.text();
           var data = null;
           try { data = JSON.parse(text); } catch (e) {}
@@ -4297,26 +4359,26 @@
           var errDetail = (data && data.error) ? data.error : ('응답 확인 실패 (HTTP ' + res.status + ')');
           return { ok: false, error: errDetail };
         } catch (err) {
-          return { ok: false, error: '시트 서버 응답을 확인할 수 없습니다 (배포 권한 "모든 사용자" 및 네트워크 확인 필요)' };
+          var timedOut = !!(err && (err.isTimeout || err.name === 'AbortError'));
+          // If iOS Safari stalled on redirect after GAS actually wrote the row, verify ID in sheet once
+          if (record && record.id) {
+            try {
+              var check = await fetchSheetRecordIds(state.sheetUrl, 8000);
+              if (check && Array.isArray(check.ids)) {
+                var targetId = String(record.id).trim();
+                for (var k = 0; k < check.ids.length; k++) {
+                  if (String(check.ids[k]).trim() === targetId) {
+                    return { ok: true, recovered: true };
+                  }
+                }
+              }
+            } catch (e2) {}
+          }
+          if (timedOut) {
+            return { ok: false, error: '구글시트 응답 시간 초과(15초) · 아래 목록의 [시트 전송] 버튼으로 다시 보내세요.' };
+          }
+          return { ok: false, error: '시트 서버 응답을 확인할 수 없습니다 (네트워크 또는 배포 권한 "모든 사용자" 확인 필요)' };
         }
-      }
-
-      async function fetchSheetRecordIds(targetUrl) {
-        var url = String(targetUrl || state.sheetUrl || '').trim();
-        if (!url) throw new Error('구글시트 URL이 설정되지 않았습니다.');
-        var sep = url.indexOf('?') === -1 ? '?' : '&';
-        var res = await fetch(url + sep + 'action=ids&t=' + Date.now(), {
-          method: 'GET',
-          mode: 'cors',
-          redirect: 'follow'
-        });
-        var text = await res.text();
-        var data = null;
-        try { data = JSON.parse(text); } catch (e) {}
-        if (!res.ok || !data || data.ok !== true) {
-          throw new Error('시트 응답 확인 실패 (HTTP ' + res.status + ') · Apps Script 배포 권한을 "모든 사용자"로 확인해 주세요.');
-        }
-        return data;
       }
 
       window.verifyRecordsWithSheet = async function (silent, statusBoxId) {
@@ -4448,25 +4510,33 @@
         };
 
         var sheetErr = '';
-        if (state.sheetUrl) {
-          setStatusBox('saveStatusBox', 'info', '구글시트 전송 및 저장 확인 중...');
-          var sendRes = await sendToGoogleSheet(record);
-          record.synced = !!(sendRes && sendRes.ok);
-          if (!record.synced && sendRes && sendRes.error) sheetErr = sendRes.error;
-        }
+        try {
+          // 1. Save locally FIRST so receipt data is never lost even if mobile network stalls
+          if (editId) {
+            var idx = state.records.findIndex(function (r) { return r.id === editId; });
+            if (idx !== -1) state.records[idx] = record;
+            else state.records.unshift(record);
+          } else {
+            state.records.unshift(record);
+          }
+          persistRecords();
+          renderRecords();
 
-        if (editId) {
-          var idx = state.records.findIndex(function (r) { return r.id === editId; });
-          if (idx !== -1) state.records[idx] = record;
-          else state.records.unshift(record);
-        } else {
-          state.records.unshift(record);
+          // 2. Sync to Google Sheet with 15s timeout + auto-verification fallback
+          if (state.sheetUrl) {
+            setStatusBox('saveStatusBox', 'info', '구글시트 전송 및 저장 확인 중... (최대 15초)');
+            var sendRes = await sendToGoogleSheet(record);
+            record.synced = !!(sendRes && sendRes.ok);
+            if (!record.synced && sendRes && sendRes.error) sheetErr = sendRes.error;
+            persistRecords();
+            renderRecords();
+          }
+        } catch (unexpectedErr) {
+          sheetErr = (unexpectedErr && unexpectedErr.message) ? unexpectedErr.message : '알 수 없는 오류';
+        } finally {
+          btn.disabled = false;
+          state.isSubmitting = false;
         }
-
-        persistRecords();
-        renderRecords();
-        btn.disabled = false;
-        state.isSubmitting = false;
 
         window.resetForm();
         window.clearCurrentImage();
@@ -4476,8 +4546,8 @@
           setStatusBox('saveStatusBox', 'success', '✓ 이전 건 저장 및 구글시트 기록 확인 완료! (' + savedDesc + ')', 5000);
           showToast('저장·전송 확인 완료 (' + savedDesc + ')');
         } else if (state.sheetUrl && !record.synced) {
-          setStatusBox('saveStatusBox', 'warn', '기기에만 저장됨(미전송) · 시트 기록 실패: ' + (sheetErr || '응답 없음') + ' — 아래 내역에서 다시 전송해 주세요.');
-          showToast('시트 전송 실패 · 미전송 상태로 저장됨');
+          setStatusBox('saveStatusBox', 'warn', '기기에 저장됨(미전송) · ' + (sheetErr || '시트 응답 없음') + ' (' + savedDesc + ')');
+          showToast('기기에 저장됨 · 미전송 상태');
         } else {
           setStatusBox('saveStatusBox', 'success', '✓ 기기에 저장되었습니다 (' + savedDesc + ' · 시트 미연결)', 5000);
           showToast('지출 내역이 저장되었습니다.');
@@ -4624,6 +4694,9 @@
               renderRecords();
             } else if (res && res.error) {
               lastErr = res.error;
+            }
+            if (i < pending.length - 1) {
+              await sleep(200);
             }
           }
           if (okCount === pending.length) {
