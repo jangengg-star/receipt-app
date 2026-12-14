@@ -1191,7 +1191,7 @@
     <!-- Header -->
     <header class="app-header">
       <div class="header-top">
-        <h1 class="app-title">법인카드 영수증 정리 <span class="ver-tag">v2.19</span></h1>
+        <h1 class="app-title">법인카드 영수증 정리 <span class="ver-tag">v2.20</span></h1>
         <div class="badge-group">
           <button type="button" id="badgeAi" class="status-badge" onclick="openModal('modalApi')">AI 미연결</button>
           <button type="button" id="badgeSheet" class="status-badge" onclick="openModal('modalSheet')">시트 미연결</button>
@@ -2534,21 +2534,29 @@
               reason: '카드번호 일치율 ' + Math.round(bestScore * 100) + '% (' + bestDesc + ')'
             };
           }
+          // Card number was recognized on receipt, but does not match any registered card
+          return { payment: null, reason: '' };
         }
 
-        // Cash or recurring payment hint
-        if (hint.indexOf('현금') !== -1 || hint.indexOf('계좌') !== -1 || hint.indexOf('cash') !== -1) {
+        // Explicit cash recognition (현금영수증 / 현금 결제)
+        if (hint.indexOf('현금') !== -1 || hint.indexOf('cash') !== -1) {
           for (var m = 0; m < state.payments.length; m++) {
             if (state.payments[m].type === '현금' || state.payments[m].name.indexOf('현금') !== -1) {
               return { payment: state.payments[m], reason: '결제 유형(현금) 자동 매칭' };
             }
           }
         }
-        if (hint.indexOf('정기') !== -1 || hint.indexOf('자동이체') !== -1) {
-          for (var r = 0; r < state.payments.length; r++) {
-            if (state.payments[r].type === '정기결제' || state.payments[r].name.indexOf('정기') !== -1) {
-              return { payment: state.payments[r], reason: '결제 유형(정기결제) 자동 매칭' };
-            }
+
+        // Default fallback: if neither card number nor cash is recognized (e.g. 거래명세서), classify as 정기결제
+        var isExplicitRecurring = (hint.indexOf('정기') !== -1 || hint.indexOf('자동이체') !== -1);
+        for (var r = 0; r < state.payments.length; r++) {
+          if (state.payments[r].type === '정기결제' ||
+              state.payments[r].name.indexOf('정기') !== -1 ||
+              state.payments[r].name.indexOf('자동이체') !== -1) {
+            return {
+              payment: state.payments[r],
+              reason: isExplicitRecurring ? '결제 유형(정기결제) 자동 매칭' : '카드번호·현금 미인식 → 정기결제 자동 분류'
+            };
           }
         }
         return { payment: null, reason: '' };
@@ -4182,7 +4190,7 @@
           var catListStr = state.categories.slice(0, 15).join('|');
           var prompt =
             '한국 법인카드 영수증/거래명세서 이미지에서 실제 보이는 글자만 JSON으로 추출(추측·생성 금지): ' +
-            '{"projectCode":"이미지에 직접 적힌 공사번호(영문+숫자-숫자 형태)만 그대로 추출. 안 보이면 반드시 빈 문자열. 단말기·승인·사업자·가맹점번호 제외","projectHint":"여백에 손글씨나 비고로 적힌 현장명/프로젝트명만 그대로 추출(없으면 빈 문자열)","cardNumber":"인쇄된 카드번호(*포함 그대로)","paymentType":"카드|현금|계좌이체|정기결제","category":"영수증 성격에 맞는 계정과목 1개 선택(' + catListStr + ')","merchant":"가맹점/공급업체 상호명만(대표자·성명 제외)","date":"YYYY-MM-DD","time":"HH:MM","approvalNo":"승인번호(숫자만)","amount":숫자,"memo":"품목 또는 하단 손글씨 적요 요약"}. ' +
+            '{"projectCode":"이미지에 직접 적힌 공사번호(영문+숫자-숫자 형태)만 그대로 추출. 안 보이면 반드시 빈 문자열. 단말기·승인·사업자·가맹점번호 제외","projectHint":"여백에 손글씨나 비고로 적힌 현장명/프로젝트명만 그대로 추출(없으면 빈 문자열)","cardNumber":"인쇄된 신용/체크카드번호(*포함 그대로·계좌번호 제외)","paymentType":"카드|현금|정기결제 (현금영수증·현금결제 표기가 명확할 때만 현금, 거래명세서 등 카드번호·현금 표기가 없으면 빈 문자열)","category":"영수증 성격에 맞는 계정과목 1개 선택(' + catListStr + ')","merchant":"가맹점/공급업체 상호명만(대표자·성명 제외)","date":"YYYY-MM-DD","time":"HH:MM","approvalNo":"승인번호(숫자만)","amount":숫자,"memo":"품목 또는 하단 손글씨 적요 요약"}. ' +
             '이미지에 없는 항목은 반드시 빈 문자열("")로 출력.';
 
           var genConfig = {
@@ -4267,8 +4275,11 @@
         if (payMatch.payment) {
           document.getElementById('selPayment').value = payMatch.payment.id;
           document.getElementById('notePayment').textContent = '✓ 자동 매칭: ' + payMatch.reason + (data.cardNumber ? ' · 인식: ' + data.cardNumber : '');
-        } else if (data.cardNumber) {
-          document.getElementById('notePayment').textContent = '인식된 카드번호: ' + data.cardNumber + ' (등록된 카드와 불일치 · [+ 추가/수정]에서 등록 번호 확인)';
+        } else {
+          document.getElementById('selPayment').value = '';
+          if (data.cardNumber) {
+            document.getElementById('notePayment').textContent = '인식된 카드번호: ' + data.cardNumber + ' (등록된 카드와 불일치 · [+ 추가/수정]에서 등록 번호 확인)';
+          }
         }
 
         // 3. Supplier Jamo matching
