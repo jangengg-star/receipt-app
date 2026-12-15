@@ -1236,7 +1236,7 @@
     <!-- Header -->
     <header class="app-header">
       <div class="header-top">
-        <h1 class="app-title">법인카드 영수증 정리 <span class="ver-tag">v3.0</span></h1>
+        <h1 class="app-title">법인카드 영수증 정리 <span class="ver-tag">v3.1</span></h1>
         <div class="badge-group">
           <button type="button" id="badgeUser" class="status-badge" onclick="openModal('modalTeam')">👤 미접속</button>
           <button type="button" id="badgeAi" class="status-badge" onclick="openModal('modalTeam')">AI 미연결</button>
@@ -2036,11 +2036,29 @@
         "",
         "    const lastRow = rSheet.getLastRow();",
         "    const ids = [];",
+        "    const sheetProjects = [];",
+        "    const seenProj = {};",
+        "    const sheetPayments = [];",
+        "    const seenPay = {};",
         "    if (lastRow >= 2) {",
-        "      const vals = rSheet.getRange(2, 1, lastRow - 1, 1).getValues();",
+        "      const vals = rSheet.getRange(2, 1, lastRow - 1, 5).getValues();",
         "      for (let i = 0; i < vals.length; i++) {",
-        "        const v = String(vals[i][0] || '').trim();",
-        "        if (v) ids.push(v);",
+        "        const idVal = String(vals[i][0] || '').trim();",
+        "        if (idVal) ids.push(idVal);",
+        "        const pCode = String(vals[i][2] || '').trim().toUpperCase();",
+        "        const pLabel = String(vals[i][3] || '').trim();",
+        "        if (pCode || pLabel) {",
+        "          const pKey = pCode ? ('C:' + pCode) : ('L:' + pLabel);",
+        "          if (!seenProj[pKey]) {",
+        "            seenProj[pKey] = true;",
+        "            sheetProjects.push({ code: pCode, label: pLabel });",
+        "          }",
+        "        }",
+        "        const payLabel = String(vals[i][4] || '').trim();",
+        "        if (payLabel && !seenPay[payLabel]) {",
+        "          seenPay[payLabel] = true;",
+        "          sheetPayments.push(payLabel);",
+        "        }",
         "      }",
         "    }",
         "    const cfg = getScriptCfg_();",
@@ -2054,7 +2072,9 @@
         "      supportsSharedLists: true,",
         "      count: ids.length,",
         "      ids: ids,",
-        "      sharedLists: sharedLists",
+        "      sharedLists: sharedLists,",
+        "      sheetProjects: sheetProjects,",
+        "      sheetPayments: sheetPayments",
         "    });",
         "  } catch (err) {",
         "    return jsonOut_({ ok: false, error: String(err) });",
@@ -2363,6 +2383,217 @@
         return typeof u === 'string' && u.indexOf('https://script.google.com/macros/s/') === 0 && u.indexOf('여기에_') === -1;
       }
 
+      function parseProjectParts(code, labelOrName) {
+        var c = String(code || '').trim().toUpperCase();
+        var raw = String(labelOrName || '').trim();
+        var bm = raw.match(/^\[([^\]]+)\]\s*(.*)$/);
+        if (bm) {
+          if (!c) c = bm[1].trim().toUpperCase();
+          raw = bm[2].trim();
+        }
+        return { code: c, name: raw };
+      }
+
+      function normalizeProjectItem(p) {
+        if (!p) return null;
+        if (typeof p === 'string') {
+          var sp = parseProjectParts('', p);
+          if (!sp.code && !sp.name) return null;
+          return { id: uid('p'), code: sp.code, name: sp.name };
+        }
+        var parts = parseProjectParts(
+          p.code || p.projectCode || p.projectNo || '',
+          p.name || p.label || p.projectLabel || p.projectName || ''
+        );
+        if (!parts.code && !parts.name) return null;
+        return {
+          id: String(p.id || p.projectId || uid('p')),
+          code: parts.code,
+          name: parts.name
+        };
+      }
+
+      function inferPaymentTypeFromLabel(label) {
+        var s = String(label || '');
+        if (s.indexOf('정기') !== -1 || s.indexOf('자동이체') !== -1) return '정기결제';
+        if (s.indexOf('현금') !== -1 || s.indexOf('계좌') !== -1) return '현금';
+        if (s.indexOf('개인') !== -1) return '개인카드';
+        return '법인카드';
+      }
+
+      function stripPaymentLabelMeta(label) {
+        return String(label || '').trim().replace(/\s*\((?:[0-9*\-\.]+|법인카드|개인카드|정기결제|현금)\)\s*$/, '').trim();
+      }
+
+      function normalizePaymentItem(pm) {
+        if (!pm) return null;
+        if (typeof pm === 'string') {
+          var cleanName = stripPaymentLabelMeta(pm) || pm.trim();
+          if (!cleanName) return null;
+          return { id: uid('pm'), type: inferPaymentTypeFromLabel(pm), name: cleanName, number: '' };
+        }
+        var rawName = String(pm.name || pm.paymentLabel || '').trim();
+        if (!rawName) return null;
+        var numVal = pm.number || pm.cardNumber || pm.cardNo || pm.card_number || pm.num || '';
+        return {
+          id: String(pm.id || pm.paymentId || uid('pm')),
+          type: String(pm.type || inferPaymentTypeFromLabel(rawName)),
+          name: rawName,
+          number: String(numVal)
+        };
+      }
+
+      function normLabelKey(str) {
+        return String(str || '').trim().replace(/\s+/g, ' ').toLowerCase();
+      }
+
+      function findProjectInList(list, projId, projCode, projLabel) {
+        if (!Array.isArray(list) || !list.length) return null;
+        var i, p;
+        if (projId) {
+          for (i = 0; i < list.length; i++) {
+            if (list[i] && list[i].id === projId) return list[i];
+          }
+        }
+        var parts = parseProjectParts(projCode, projLabel);
+        var targetLabel = normLabelKey(formatProjectLabel(parts));
+        var rawLabel = normLabelKey(projLabel);
+        for (i = 0; i < list.length; i++) {
+          p = list[i];
+          if (!p) continue;
+          var pLabel = normLabelKey(formatProjectLabel(p));
+          if ((targetLabel && pLabel === targetLabel) || (rawLabel && pLabel === rawLabel)) {
+            return p;
+          }
+        }
+        var targetCode = String(parts.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+        if (targetCode) {
+          for (i = 0; i < list.length; i++) {
+            p = list[i];
+            if (!p || !p.code) continue;
+            var pCode = String(p.code).toUpperCase().replace(/[^A-Z0-9]/g, '');
+            if (pCode && pCode === targetCode) return p;
+          }
+        }
+        if (!targetCode && parts.name) {
+          var targetName = normLabelKey(parts.name);
+          for (i = 0; i < list.length; i++) {
+            p = list[i];
+            if (p && !p.code && normLabelKey(p.name) === targetName) return p;
+          }
+        }
+        return null;
+      }
+
+      function findPaymentInList(list, payId, payLabel) {
+        if (!Array.isArray(list) || !list.length) return null;
+        var i, pm;
+        if (payId) {
+          for (i = 0; i < list.length; i++) {
+            if (list[i] && list[i].id === payId) return list[i];
+          }
+        }
+        var targetRaw = normLabelKey(payLabel);
+        if (!targetRaw) return null;
+        var targetBase = normLabelKey(stripPaymentLabelMeta(payLabel));
+        for (i = 0; i < list.length; i++) {
+          pm = list[i];
+          if (!pm) continue;
+          if (normLabelKey(formatPaymentLabel(pm)) === targetRaw || normLabelKey(pm.name) === targetRaw) {
+            return pm;
+          }
+          if (targetBase && normLabelKey(pm.name) === targetBase) {
+            return pm;
+          }
+        }
+        if (targetRaw.indexOf('정기') !== -1 || targetRaw.indexOf('자동이체') !== -1) {
+          for (i = 0; i < list.length; i++) {
+            if (list[i] && (list[i].type === '정기결제' || list[i].name.indexOf('정기') !== -1)) return list[i];
+          }
+        }
+        if (targetRaw.indexOf('현금') !== -1 || targetRaw.indexOf('계좌') !== -1) {
+          for (i = 0; i < list.length; i++) {
+            if (list[i] && (list[i].type === '현금' || list[i].name.indexOf('현금') !== -1)) return list[i];
+          }
+        }
+        return null;
+      }
+
+      function ensureProjectInState(projId, projCode, projLabel) {
+        var existing = findProjectInList(state.projects, projId, projCode, projLabel);
+        if (existing) return { item: existing, added: false };
+        var parts = parseProjectParts(projCode, projLabel);
+        if (!parts.code && !parts.name) return { item: null, added: false };
+        var useId = (projId && !state.projects.some(function (x) { return x.id === projId; })) ? projId : uid('p');
+        var created = { id: useId, code: parts.code, name: parts.name };
+        state.projects.push(created);
+        return { item: created, added: true };
+      }
+
+      function ensurePaymentInState(payId, payLabel) {
+        var existing = findPaymentInList(state.payments, payId, payLabel);
+        if (existing) return { item: existing, added: false };
+        var raw = String(payLabel || '').trim();
+        if (!raw) return { item: null, added: false };
+        var cleanName = stripPaymentLabelMeta(raw) || raw;
+        var useId = (payId && !state.payments.some(function (x) { return x.id === payId; })) ? payId : uid('pm');
+        var created = { id: useId, type: inferPaymentTypeFromLabel(raw), name: cleanName, number: '' };
+        state.payments.push(created);
+        return { item: created, added: true };
+      }
+
+      function reconcileMasterData(extraProjects, extraPayments, saveLocally) {
+        var projChanged = false;
+        var payChanged = false;
+        var recChanged = false;
+
+        if (Array.isArray(extraProjects)) {
+          for (var ep = 0; ep < extraProjects.length; ep++) {
+            var np = normalizeProjectItem(extraProjects[ep]);
+            if (!np) continue;
+            var resP = ensureProjectInState(np.id, np.code, formatProjectLabel(np));
+            if (resP.added) projChanged = true;
+          }
+        }
+
+        if (Array.isArray(extraPayments)) {
+          for (var em = 0; em < extraPayments.length; em++) {
+            var nm = normalizePaymentItem(extraPayments[em]);
+            if (!nm) continue;
+            var resM = ensurePaymentInState(nm.id, nm.name);
+            if (resM.added) payChanged = true;
+          }
+        }
+
+        for (var i = 0; i < state.records.length; i++) {
+          var r = state.records[i];
+          if (!r) continue;
+          if (r.projectCode || r.projectLabel) {
+            var rp = ensureProjectInState(r.projectId, r.projectCode, r.projectLabel);
+            if (rp.added) projChanged = true;
+            if (rp.item && r.projectId !== rp.item.id) {
+              r.projectId = rp.item.id;
+              recChanged = true;
+            }
+          }
+          if (r.paymentLabel) {
+            var rm = ensurePaymentInState(r.paymentId, r.paymentLabel);
+            if (rm.added) payChanged = true;
+            if (rm.item && r.paymentId !== rm.item.id) {
+              r.paymentId = rm.item.id;
+              recChanged = true;
+            }
+          }
+        }
+
+        if (saveLocally) {
+          if (projChanged) safeStorage.set(KEYS.PROJECTS, JSON.stringify(state.projects));
+          if (payChanged) safeStorage.set(KEYS.PAYMENTS, JSON.stringify(state.payments));
+          if (recChanged) safeStorage.set(KEYS.RECORDS, JSON.stringify(state.records));
+        }
+        return { projChanged: projChanged, payChanged: payChanged, recChanged: recChanged };
+      }
+
       function loadState() {
         state.userName = readFirstExisting([KEYS.USER_NAME]);
         state.companyPin = readFirstExisting([KEYS.COMPANY_PIN]);
@@ -2377,17 +2608,7 @@
         var rawProj = readFirstExisting([KEYS.PROJECTS, 'receipt_projects', 'projects']);
         var loadedProj = safeParseJSON(rawProj, null);
         if (Array.isArray(loadedProj) && loadedProj.length > 0) {
-          state.projects = loadedProj.filter(Boolean).map(function (p) {
-            if (typeof p === 'string') {
-              var m = p.match(/^\[([^\]]+)\]\s*(.*)$/);
-              return { id: uid('p'), code: m ? m[1].trim().toUpperCase() : '', name: m ? m[2].trim() : p.trim() };
-            }
-            return {
-              id: String(p.id || uid('p')),
-              code: String(p.code || '').trim().toUpperCase(),
-              name: String(p.name || '').trim()
-            };
-          }).filter(function (p) { return p.code || p.name; });
+          state.projects = loadedProj.map(normalizeProjectItem).filter(Boolean);
         } else {
           state.projects = DEFAULT_PROJECTS.slice();
         }
@@ -2395,16 +2616,7 @@
         var rawPay = readFirstExisting([KEYS.PAYMENTS, 'receipt_payments', 'payments']);
         var loadedPay = safeParseJSON(rawPay, null);
         if (Array.isArray(loadedPay) && loadedPay.length > 0) {
-          state.payments = loadedPay.filter(Boolean).map(function (pm) {
-            if (typeof pm === 'string') return { id: uid('pm'), type: '법인카드', name: pm, number: '' };
-            var numVal = pm.number || pm.cardNumber || pm.cardNo || pm.card_number || pm.num || '';
-            return {
-              id: String(pm.id || uid('pm')),
-              type: String(pm.type || '법인카드'),
-              name: String(pm.name || ''),
-              number: String(numVal)
-            };
-          });
+          state.payments = loadedPay.map(normalizePaymentItem).filter(Boolean);
         } else {
           state.payments = DEFAULT_PAYMENTS.slice();
         }
@@ -2428,22 +2640,29 @@
         var rawRec = readFirstExisting([KEYS.RECORDS, 'receipt_records', 'records']);
         var loadedRec = safeParseJSON(rawRec, []);
         state.records = Array.isArray(loadedRec) ? loadedRec : [];
+
+        // Auto-recover any saved projects/payments referenced by existing records & re-link IDs
+        reconcileMasterData(null, null, true);
       }
 
       var sharedListsPushTimer = null;
       var suppressAutoPush = false;
-      function scheduleSharedListsPush() {
+      var pendingPushKeys = {};
+      function scheduleSharedListsPush(listKey) {
         if (suppressAutoPush || !state.sheetUrl) return;
+        if (listKey) pendingPushKeys[listKey] = true;
         clearTimeout(sharedListsPushTimer);
         sharedListsPushTimer = setTimeout(function () {
-          saveSharedListsToServer(true);
+          var keysToSend = Object.keys(pendingPushKeys);
+          pendingPushKeys = {};
+          saveSharedListsToServer(true, keysToSend.length ? keysToSend : null);
         }, 600);
       }
 
-      function persistProjects() { safeStorage.set(KEYS.PROJECTS, JSON.stringify(state.projects)); scheduleSharedListsPush(); }
-      function persistPayments() { safeStorage.set(KEYS.PAYMENTS, JSON.stringify(state.payments)); scheduleSharedListsPush(); }
-      function persistSuppliers() { safeStorage.set(KEYS.SUPPLIERS, JSON.stringify(state.suppliers)); scheduleSharedListsPush(); }
-      function persistCategories() { safeStorage.set(KEYS.CATEGORIES, JSON.stringify(state.categories)); scheduleSharedListsPush(); }
+      function persistProjects() { safeStorage.set(KEYS.PROJECTS, JSON.stringify(state.projects)); scheduleSharedListsPush('projects'); }
+      function persistPayments() { safeStorage.set(KEYS.PAYMENTS, JSON.stringify(state.payments)); scheduleSharedListsPush('payments'); }
+      function persistSuppliers() { safeStorage.set(KEYS.SUPPLIERS, JSON.stringify(state.suppliers)); scheduleSharedListsPush('suppliers'); }
+      function persistCategories() { safeStorage.set(KEYS.CATEGORIES, JSON.stringify(state.categories)); scheduleSharedListsPush('categories'); }
       function persistRecords() { safeStorage.set(KEYS.RECORDS, JSON.stringify(state.records)); }
 
       /* ---------------- Korean Jamo Decomposition & Similarity ---------------- */
@@ -2925,8 +3144,8 @@
         var prefix = 'RZ' + year + '-';
         var maxNum = 0;
         var re = /^RZ(\d{2})-(\d+)$/i;
-        for (var i = 0; i < state.projects.length; i++) {
-          var m = String(state.projects[i].code || '').trim().match(re);
+        function scanCode(rawCode) {
+          var m = String(rawCode || '').trim().match(re);
           if (m) {
             var n = parseInt(m[2], 10);
             if (!isNaN(n) && n > maxNum) {
@@ -2934,6 +3153,13 @@
               prefix = 'RZ' + m[1] + '-';
             }
           }
+        }
+        for (var i = 0; i < state.projects.length; i++) {
+          scanCode(state.projects[i].code);
+        }
+        for (var r = 0; r < state.records.length; r++) {
+          var parts = parseProjectParts(state.records[r].projectCode, state.records[r].projectLabel);
+          scanCode(parts.code);
         }
         return prefix + String(maxNum + 1).padStart(3, '0');
       }
@@ -2974,6 +3200,7 @@
       function renderSelects() {
         var selProj = document.getElementById('selProject');
         var curProj = selProj.value;
+        var curProjLabel = (selProj.selectedIndex > 0 && selProj.options[selProj.selectedIndex]) ? selProj.options[selProj.selectedIndex].text : '';
         var htmlP = '<option value="">-- 프로젝트를 선택해 주세요 --</option>';
         for (var i = 0; i < state.projects.length; i++) {
           var p = state.projects[i];
@@ -2981,30 +3208,44 @@
           htmlP += '<option value="' + escapeHtml(p.id) + '">' + escapeHtml(label) + '</option>';
         }
         selProj.innerHTML = htmlP;
-        if (curProj && state.projects.some(function (x) { return x.id === curProj; })) {
-          selProj.value = curProj;
+        if (curProj || curProjLabel) {
+          var matchedP = findProjectInList(state.projects, curProj, '', curProjLabel);
+          selProj.value = matchedP ? matchedP.id : '';
         }
 
         var filterProj = document.getElementById('filterProject');
         var curFilter = filterProj.value;
         var htmlF = '<option value="">전체 프로젝트</option>';
+        var seenFilter = {};
         for (var f = 0; f < state.projects.length; f++) {
-          var fp = state.projects[f];
-          htmlF += '<option value="' + escapeHtml(formatProjectLabel(fp)) + '">' + escapeHtml(formatProjectLabel(fp)) + '</option>';
+          var fLabel = formatProjectLabel(state.projects[f]);
+          if (fLabel && !seenFilter[fLabel]) {
+            seenFilter[fLabel] = true;
+            htmlF += '<option value="' + escapeHtml(fLabel) + '">' + escapeHtml(fLabel) + '</option>';
+          }
+        }
+        for (var fr = 0; fr < state.records.length; fr++) {
+          var rl = String(state.records[fr].projectLabel || '').trim();
+          if (rl && !seenFilter[rl]) {
+            seenFilter[rl] = true;
+            htmlF += '<option value="' + escapeHtml(rl) + '">' + escapeHtml(rl) + '</option>';
+          }
         }
         filterProj.innerHTML = htmlF;
-        if (curFilter) filterProj.value = curFilter;
+        if (curFilter && seenFilter[curFilter]) filterProj.value = curFilter;
 
         var selPay = document.getElementById('selPayment');
         var curPay = selPay.value;
+        var curPayLabel = (selPay.selectedIndex > 0 && selPay.options[selPay.selectedIndex]) ? selPay.options[selPay.selectedIndex].text : '';
         var htmlPm = '<option value="">-- 결제수단을 선택해 주세요 --</option>';
         for (var j = 0; j < state.payments.length; j++) {
           var pm = state.payments[j];
           htmlPm += '<option value="' + escapeHtml(pm.id) + '">' + escapeHtml(formatPaymentLabel(pm)) + '</option>';
         }
         selPay.innerHTML = htmlPm;
-        if (curPay && state.payments.some(function (x) { return x.id === curPay; })) {
-          selPay.value = curPay;
+        if (curPay || curPayLabel) {
+          var matchedPm = findPaymentInList(state.payments, curPay, curPayLabel);
+          selPay.value = matchedPm ? matchedPm.id : '';
         }
 
         var dl = document.getElementById('supplierDatalist');
@@ -4283,42 +4524,110 @@
         inp.type = inp.type === 'password' ? 'text' : 'password';
       };
 
-      function applySharedListsFromServer(sharedLists) {
-        if (!sharedLists || typeof sharedLists !== 'object') return false;
+      function isDefaultSeedProject(p) {
+        if (!p) return false;
+        var lbl = normLabelKey(formatProjectLabel(p));
+        for (var i = 0; i < DEFAULT_PROJECTS.length; i++) {
+          if (normLabelKey(formatProjectLabel(DEFAULT_PROJECTS[i])) === lbl) return true;
+        }
+        return false;
+      }
+
+      function applySharedListsFromServer(sharedLists, sheetProjects, sheetPayments, isManualPull) {
         var applied = false;
         suppressAutoPush = true;
         try {
-          if (Array.isArray(sharedLists.projects) && sharedLists.projects.length > 0) {
-            state.projects = sharedLists.projects;
+          var prevProjects = state.projects.slice();
+          var prevPayments = state.payments.slice();
+
+          if (sharedLists && typeof sharedLists === 'object') {
+            if (Array.isArray(sharedLists.projects) && sharedLists.projects.length > 0) {
+              var normServerProj = sharedLists.projects.map(normalizeProjectItem).filter(Boolean);
+              if (normServerProj.length > 0) {
+                var mergedProj = normServerProj.slice();
+                if (!isManualPull) {
+                  // Preserve any locally added custom projects that are not yet on the server
+                  for (var lp = 0; lp < prevProjects.length; lp++) {
+                    var locP = prevProjects[lp];
+                    if (isDefaultSeedProject(locP)) continue;
+                    if (!findProjectInList(mergedProj, locP.id, locP.code, formatProjectLabel(locP))) {
+                      mergedProj.push(locP);
+                    }
+                  }
+                }
+                state.projects = mergedProj;
+                applied = true;
+              }
+            }
+            if (Array.isArray(sharedLists.payments) && sharedLists.payments.length > 0) {
+              var normServerPay = sharedLists.payments.map(normalizePaymentItem).filter(Boolean);
+              if (normServerPay.length > 0) {
+                var mergedPay = normServerPay.slice();
+                if (!isManualPull) {
+                  for (var lm = 0; lm < prevPayments.length; lm++) {
+                    var locM = prevPayments[lm];
+                    if (!findPaymentInList(mergedPay, locM.id, formatPaymentLabel(locM))) {
+                      mergedPay.push(locM);
+                    }
+                  }
+                }
+                state.payments = mergedPay;
+                applied = true;
+              }
+            }
+            if (Array.isArray(sharedLists.suppliers) && sharedLists.suppliers.length > 0) {
+              state.suppliers = sharedLists.suppliers.map(function (s) {
+                return typeof s === 'string' ? s.trim() : String(s && s.name || '').trim();
+              }).filter(Boolean);
+              safeStorage.set(KEYS.SUPPLIERS, JSON.stringify(state.suppliers));
+              applied = true;
+            }
+            if (Array.isArray(sharedLists.categories) && sharedLists.categories.length > 0) {
+              state.categories = sharedLists.categories.map(function (c) {
+                return typeof c === 'string' ? c.trim() : String(c && c.name || '').trim();
+              }).filter(Boolean);
+              safeStorage.set(KEYS.CATEGORIES, JSON.stringify(state.categories));
+              applied = true;
+            }
+          }
+
+          // Always recover projects/payments present in 영수증내역 sheet and local state.records, and re-link record IDs
+          var recSync = reconcileMasterData(sheetProjects, sheetPayments, false);
+          if (applied || recSync.projChanged) {
             safeStorage.set(KEYS.PROJECTS, JSON.stringify(state.projects));
             applied = true;
           }
-          if (Array.isArray(sharedLists.payments) && sharedLists.payments.length > 0) {
-            state.payments = sharedLists.payments;
+          if (applied || recSync.payChanged) {
             safeStorage.set(KEYS.PAYMENTS, JSON.stringify(state.payments));
             applied = true;
           }
-          if (Array.isArray(sharedLists.suppliers) && sharedLists.suppliers.length > 0) {
-            state.suppliers = sharedLists.suppliers;
-            safeStorage.set(KEYS.SUPPLIERS, JSON.stringify(state.suppliers));
-            applied = true;
-          }
-          if (Array.isArray(sharedLists.categories) && sharedLists.categories.length > 0) {
-            state.categories = sharedLists.categories;
-            safeStorage.set(KEYS.CATEGORIES, JSON.stringify(state.categories));
-            applied = true;
+          if (recSync.recChanged) {
+            safeStorage.set(KEYS.RECORDS, JSON.stringify(state.records));
           }
         } finally {
           suppressAutoPush = false;
         }
-        if (applied) renderSelects();
+        if (applied) {
+          renderSelects();
+          renderProjectModalList();
+          renderPaymentModalList();
+        }
         return applied;
       }
 
-      async function saveSharedListsToServer(silent) {
+      async function saveSharedListsToServer(silent, onlyKeys) {
         if (!state.sheetUrl) {
           if (!silent) setStatusBox('teamStatusBox', 'error', '연결된 구글시트 주소가 없습니다.');
           return { ok: false };
+        }
+        var listsPayload = {};
+        var allKeys = Array.isArray(onlyKeys) && onlyKeys.length ? onlyKeys : ['projects', 'payments', 'suppliers', 'categories'];
+        for (var i = 0; i < allKeys.length; i++) {
+          var k = allKeys[i];
+          if (k === 'projects') listsPayload.projects = state.projects;
+          else if (k === 'payments') listsPayload.payments = state.payments;
+          else if (k === 'suppliers') listsPayload.suppliers = state.suppliers;
+          else if (k === 'categories') listsPayload.categories = state.categories;
         }
         try {
           var sep = state.sheetUrl.indexOf('?') === -1 ? '?' : '&';
@@ -4332,12 +4641,7 @@
               action: 'saveLists',
               pin: state.companyPin || '',
               author: state.userName || '',
-              lists: {
-                projects: state.projects,
-                payments: state.payments,
-                suppliers: state.suppliers,
-                categories: state.categories
-              }
+              lists: listsPayload
             })
           }, 15000);
           var text = await res.text();
@@ -4359,14 +4663,14 @@
         }
       }
 
-      async function bootstrapSharedServer(silent, statusBoxId) {
+      async function bootstrapSharedServer(silent, statusBoxId, isManualPull) {
         if (!state.sheetUrl) return { ok: false };
         try {
           var data = await fetchSheetRecordIds(state.sheetUrl, 12000);
           state.serverAi = !!data.serverAi;
           state.pinRequired = !!data.pinRequired;
 
-          var appliedLists = applySharedListsFromServer(data.sharedLists);
+          var appliedLists = applySharedListsFromServer(data.sharedLists, data.sheetProjects, data.sheetPayments, !!isManualPull);
           if (Array.isArray(data.ids) && state.records.length) {
             var idSet = {};
             for (var i = 0; i < data.ids.length; i++) idSet[String(data.ids[i]).trim()] = true;
@@ -4449,7 +4753,7 @@
         if (btn) btn.disabled = true;
         setStatusBox('teamStatusBox', 'info', '공용 시트에서 최신 목록 불러오는 중...');
         try {
-          var res = await bootstrapSharedServer(false, 'teamStatusBox');
+          var res = await bootstrapSharedServer(false, 'teamStatusBox', true);
           if (res && res.ok && res.appliedLists) {
             showToast('공용 목록을 최신으로 반영했습니다.');
           }
@@ -5291,14 +5595,44 @@
         if (!r) return;
         clearSaveStatus();
         document.getElementById('editingRecordId').value = r.id;
-        document.getElementById('selProject').value = r.projectId || '';
-        document.getElementById('selPayment').value = r.paymentId || '';
+
+        var needSelectRefresh = false;
+        var resolvedProj = ensureProjectInState(r.projectId, r.projectCode, r.projectLabel);
+        if (resolvedProj.added) {
+          safeStorage.set(KEYS.PROJECTS, JSON.stringify(state.projects));
+          needSelectRefresh = true;
+        }
+        if (resolvedProj.item && r.projectId !== resolvedProj.item.id) {
+          r.projectId = resolvedProj.item.id;
+          persistRecords();
+        }
+
+        var resolvedPay = ensurePaymentInState(r.paymentId, r.paymentLabel);
+        if (resolvedPay.added) {
+          safeStorage.set(KEYS.PAYMENTS, JSON.stringify(state.payments));
+          needSelectRefresh = true;
+        }
+        if (resolvedPay.item && r.paymentId !== resolvedPay.item.id) {
+          r.paymentId = resolvedPay.item.id;
+          persistRecords();
+        }
+
         if (r.category && state.categories.indexOf(r.category) === -1) {
           state.categories.push(r.category);
           persistCategories();
+          needSelectRefresh = true;
+        }
+
+        if (needSelectRefresh) {
           renderSelects();
         }
+
+        document.getElementById('selProject').value = resolvedProj.item ? resolvedProj.item.id : '';
+        document.getElementById('selPayment').value = resolvedPay.item ? resolvedPay.item.id : '';
         document.getElementById('selCategory').value = r.category || '';
+        document.getElementById('noteProject').textContent = '';
+        document.getElementById('notePayment').textContent = '';
+        clearPendingProjectMemo();
         state.categoryManual = !!r.category;
         document.getElementById('noteCategory').textContent = '';
         renderCategoryQuickChips();
@@ -5575,6 +5909,7 @@
             if (data.model) { state.model = data.model; safeStorage.set(KEYS.MODEL, data.model); }
             if (data.sheetUrl) { state.sheetUrl = data.sheetUrl; safeStorage.set(KEYS.SHEET_URL, data.sheetUrl); }
 
+            reconcileMasterData(null, null, true);
             renderBadges();
             renderSelects();
             renderRecords();
