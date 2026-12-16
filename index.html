@@ -443,6 +443,8 @@
     /* Form Controls */
     .field {
       margin-bottom: 14px;
+      min-width: 0;
+      max-width: 100%;
     }
 
     .field:last-child {
@@ -465,6 +467,9 @@
       display: flex;
       gap: 8px;
       align-items: stretch;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
     }
 
     .inline-row > .control {
@@ -473,7 +478,10 @@
     }
 
     .control {
+      display: block;
       width: 100%;
+      max-width: 100%;
+      min-width: 0;
       min-height: 46px;
       padding: 10px 12px;
       border-radius: 12px;
@@ -487,6 +495,11 @@
       transition: border-color 0.15s, box-shadow 0.15s;
     }
 
+    input.control:not([type="checkbox"]):not([type="radio"]) {
+      -webkit-appearance: none;
+      appearance: none;
+    }
+
     .control:focus {
       border-color: var(--primary);
       box-shadow: 0 0 0 3px rgba(29, 60, 153, 0.12);
@@ -495,6 +508,56 @@
     select.control {
       appearance: auto;
       padding-right: 28px;
+    }
+
+    .date-wrap {
+      display: flex;
+      align-items: center;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      min-height: 46px;
+      padding: 0 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      overflow: hidden;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    .date-wrap:focus-within {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(29, 60, 153, 0.12);
+    }
+
+    .date-wrap input[type="date"] {
+      -webkit-appearance: none;
+      appearance: none;
+      display: block;
+      flex: 1 1 auto;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      height: 44px;
+      min-height: 44px;
+      padding: 0;
+      margin: 0;
+      border: none;
+      border-radius: 0;
+      background: transparent;
+      color: var(--text);
+      font-size: 15px;
+      font-weight: 500;
+      font-family: inherit;
+      line-height: 44px;
+      text-align: left;
+      outline: none;
+      box-shadow: none;
+    }
+
+    .date-wrap input[type="date"]::-webkit-date-and-time-value {
+      text-align: left;
+      margin: 0;
     }
 
     .side-btn {
@@ -518,6 +581,9 @@
       position: relative;
       display: flex;
       align-items: center;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
     }
 
     .amount-wrap input {
@@ -1033,6 +1099,8 @@
     .password-wrap {
       position: relative;
       flex: 1;
+      min-width: 0;
+      max-width: 100%;
       display: flex;
       align-items: center;
     }
@@ -1237,7 +1305,7 @@
     <!-- Header -->
     <header class="app-header">
       <div class="header-top">
-        <h1 class="app-title">법인카드 영수증 정리 <span class="ver-tag">v3.2</span></h1>
+        <h1 class="app-title">법인카드 영수증 정리 <span class="ver-tag">v3.3</span></h1>
         <div class="badge-group">
           <button type="button" id="badgeUser" class="status-badge" onclick="openModal('modalTeam')">👤 미접속</button>
           <button type="button" id="badgeAi" class="status-badge" onclick="openModal('modalTeam')">AI 미연결</button>
@@ -1360,7 +1428,9 @@
 
       <div class="field">
         <label class="label" for="inpDate">결제일자 <span class="req">*</span></label>
-        <input type="date" id="inpDate" class="control" />
+        <div class="date-wrap">
+          <input type="date" id="inpDate" />
+        </div>
       </div>
 
       <div class="field">
