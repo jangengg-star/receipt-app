@@ -1233,10 +1233,11 @@
 </head>
 <body>
   <div class="container">
+    <div id="inAppWarnBanner" class="status-box warn" style="margin-top:0;margin-bottom:12px;"></div>
     <!-- Header -->
     <header class="app-header">
       <div class="header-top">
-        <h1 class="app-title">법인카드 영수증 정리 <span class="ver-tag">v3.1</span></h1>
+        <h1 class="app-title">법인카드 영수증 정리 <span class="ver-tag">v3.2</span></h1>
         <div class="badge-group">
           <button type="button" id="badgeUser" class="status-badge" onclick="openModal('modalTeam')">👤 미접속</button>
           <button type="button" id="badgeAi" class="status-badge" onclick="openModal('modalTeam')">AI 미연결</button>
@@ -1760,7 +1761,8 @@
       /* ============== 사내 공용 서버 주소 (관리자 설정) ==============
          기존 구글시트를 그대로 쓸 때는 아래 주소를 유지하면 됩니다.
          회사 전용 구글 계정으로 새로 배포한 경우, 아래 URL 1줄만 새 웹 앱 주소(.../exec)로 교체하세요. */
-      var SHARED_SERVER_URL = 'https://script.google.com/macros/s/AKfycbzPK4qfruBgCsA7h_uOWzXplT7sVIOV5ZANY6MgBilgRcBWllsBJ0ZtC5sQB1QUkm3NfQ/exec';
+      var SHARED_SERVER_URL = 'https://script.google.com/macros/s/AKfycbzPK4qfruBgCsA7h_uOWzXplT7sVIOV5ZANY6MgBilgRcBWlIsBJ0ZtC5sQB1QUkm3NfQ/exec';
+      var LEGACY_TYPO_URLS = ['https://script.google.com/macros/s/AKfycbzPK4qfruBgCsA7h_uOWzXplT7sVIOV5ZANY6MgBilgRcBWllsBJ0ZtC5sQB1QUkm3NfQ/exec'];
 
       /* ---------------- Storage Keys ---------------- */
       var KEYS = {
@@ -2603,6 +2605,10 @@
         state.speedMode = readFirstExisting([KEYS.SPEED_MODE]) || 'fast';
         state.autoAddProject = readFirstExisting([KEYS.AUTO_ADD_PROJECT]) === '1';
         var savedUrl = readFirstExisting([KEYS.SHEET_URL, 'google_sheet_url', 'sheetUrl', 'receipt_sheet_url']);
+        if (savedUrl && LEGACY_TYPO_URLS.indexOf(savedUrl.trim()) !== -1) {
+          savedUrl = SHARED_SERVER_URL;
+          safeStorage.set(KEYS.SHEET_URL, SHARED_SERVER_URL);
+        }
         state.sheetUrl = savedUrl || (isValidSharedUrl(SHARED_SERVER_URL) ? SHARED_SERVER_URL : '');
 
         var rawProj = readFirstExisting([KEYS.PROJECTS, 'receipt_projects', 'projects']);
@@ -6439,7 +6445,19 @@
       };
 
       /* ---------------- Init ---------------- */
+      function checkInAppBrowser() {
+        var ua = navigator.userAgent || '';
+        if (/KAKAOTALK|NAVER\(|Line\/|Instagram|FBAN|FBAV/i.test(ua)) {
+          var isIOS = /iPhone|iPad|iPod/i.test(ua);
+          var tip = isIOS
+            ? '⚠️ 카카오톡·인앱 브라우저에서는 카메라·홈 화면 추가가 제한될 수 있습니다. 오른쪽 아래 나침반(Safari로 열기)으로 열어 주세요.'
+            : '⚠️ 카카오톡·인앱 브라우저에서는 연결 오류가 생길 수 있습니다. 오른쪽 아래 점 3개(⋮) → [다른 브라우저로 열기](Chrome/삼성 인터넷)로 열어 주세요.';
+          setStatusBox('inAppWarnBanner', 'warn', tip);
+        }
+      }
+
       function init() {
+        checkInAppBrowser();
         loadState();
         document.getElementById('inpDate').value = getTodayStr();
         ['selProject', 'selPayment', 'inpMerchant', 'inpDate', 'inpAmount', 'inpMemo'].forEach(function (fid) {
