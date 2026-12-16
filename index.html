@@ -560,6 +560,80 @@
       margin: 0;
     }
 
+    .date-wrap.warn {
+      border-color: #f59e0b;
+      background: #fffbeb;
+      box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.16);
+    }
+
+    .date-warn-box {
+      display: none;
+      margin-top: 8px;
+      padding: 11px 12px;
+      border-radius: 12px;
+      border: 1.5px solid #fcd34d;
+      background: var(--warn-bg);
+      color: var(--warn-text);
+    }
+
+    .date-warn-box.show {
+      display: block;
+    }
+
+    .date-warn-box.confirmed {
+      border-color: var(--success-border);
+      background: #f0fdf4;
+      color: var(--success-text);
+    }
+
+    .date-warn-title {
+      font-size: 13px;
+      font-weight: 800;
+      margin-bottom: 3px;
+    }
+
+    .date-warn-detail {
+      font-size: 12.5px;
+      line-height: 1.45;
+      margin-bottom: 8px;
+      word-break: keep-all;
+    }
+
+    .date-warn-actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .date-warn-actions .btn {
+      flex: 1;
+      min-width: 110px;
+    }
+
+    .date-confirm-check {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin-top: 9px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(146, 64, 14, 0.18);
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .date-warn-box.confirmed .date-confirm-check {
+      border-top-color: rgba(22, 101, 52, 0.18);
+    }
+
+    .date-confirm-check input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      margin: 0;
+      flex-shrink: 0;
+      accent-color: var(--primary);
+    }
+
     .side-btn {
       flex-shrink: 0;
       white-space: nowrap;
@@ -777,6 +851,55 @@
     }
 
     /* History list */
+    .scope-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      padding: 4px;
+      border-radius: 12px;
+      background: #f1f5f9;
+      margin-bottom: 10px;
+    }
+
+    .scope-tab {
+      border: none;
+      border-radius: 9px;
+      padding: 8px 10px;
+      background: transparent;
+      color: #475569;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      font-family: inherit;
+      transition: background 0.15s, color 0.15s, box-shadow 0.15s;
+    }
+
+    .scope-tab.active {
+      background: #ffffff;
+      color: var(--primary);
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+    }
+
+    .record-item.readonly {
+      background: #f8fafc;
+      border-color: #e2e8f0;
+    }
+
+    .readonly-tag {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      color: #475569;
+    }
+
+    .record-readonly-note {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #64748b;
+    }
+
     .filter-bar {
       display: flex;
       gap: 8px;
@@ -1305,7 +1428,7 @@
     <!-- Header -->
     <header class="app-header">
       <div class="header-top">
-        <h1 class="app-title">법인카드 영수증 정리 <span class="ver-tag">v3.3</span></h1>
+        <h1 class="app-title">법인카드 영수증 정리 <span class="ver-tag">v3.4</span></h1>
         <div class="badge-group">
           <button type="button" id="badgeUser" class="status-badge" onclick="openModal('modalTeam')">👤 미접속</button>
           <button type="button" id="badgeAi" class="status-badge" onclick="openModal('modalTeam')">AI 미연결</button>
@@ -1428,9 +1551,10 @@
 
       <div class="field">
         <label class="label" for="inpDate">결제일자 <span class="req">*</span></label>
-        <div class="date-wrap">
+        <div id="dateWrap" class="date-wrap">
           <input type="date" id="inpDate" />
         </div>
+        <div id="dateWarnBox" class="date-warn-box"></div>
       </div>
 
       <div class="field">
@@ -1470,16 +1594,21 @@
           <h2 class="section-title">저장된 지출 내역</h2>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
-          <button type="button" id="btnVerifySheet" class="btn btn-soft btn-xs" onclick="verifyRecordsWithSheet(false)">시트 대조</button>
+          <button type="button" id="btnVerifySheet" class="btn btn-soft btn-xs" onclick="verifyRecordsWithSheet(false)">시트 동기화</button>
           <button type="button" class="btn btn-primary btn-xs" onclick="exportRecordsXLSX()">엑셀 저장</button>
           <button type="button" class="btn btn-soft btn-xs" onclick="exportRecordsCSV()">CSV</button>
         </div>
       </div>
 
+      <div class="scope-tabs">
+        <button type="button" id="tabScopeAll" class="scope-tab active" onclick="setRecordScope('all')">전체 직원 (0건)</button>
+        <button type="button" id="tabScopeMine" class="scope-tab" onclick="setRecordScope('mine')">내 내역만 (0건)</button>
+      </div>
+
       <div class="filter-bar">
         <select id="filterProject" class="control" onchange="renderRecords()"></select>
         <select id="filterCategory" class="control" onchange="renderRecords()"></select>
-        <input type="text" id="filterSearch" class="control" placeholder="업체·품목·계정과목 검색" oninput="renderRecords()" />
+        <input type="text" id="filterSearch" class="control" placeholder="업체·품목·작성자 검색" oninput="renderRecords()" />
       </div>
 
       <div class="summary-strip">
@@ -1785,12 +1914,28 @@
       <p id="dupModalTitle" class="confirm-msg" style="margin-bottom:8px;color:#b91c1c;">⚠️ 동일한 영수증이 이미 저장되어 있습니다</p>
       <p id="dupModalReason" class="helper-text" style="margin-bottom:10px;color:#334155;"></p>
       <div id="dupModalDetail" class="dup-modal-detail"></div>
-      <div class="two-col-eq" style="margin-bottom:0;">
+      <div id="dupBtnRow" class="two-col-eq" style="margin-bottom:0;">
         <button type="button" class="btn btn-primary btn-sm" onclick="closeDuplicateModal()">저장 취소</button>
-        <button type="button" class="btn btn-secondary btn-sm" onclick="editExistingDuplicate()">기존 내역 수정</button>
+        <button type="button" id="btnDupEditExisting" class="btn btn-secondary btn-sm" onclick="editExistingDuplicate()">기존 내역 수정</button>
       </div>
       <div id="dupForceWrap" style="margin-top:10px;text-align:center;display:none;">
         <button type="button" class="link-btn" onclick="forceSaveDuplicate()">동일 일자·금액의 별도 영수증으로 저장</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Date Anomaly Confirm (> 1 month diff) -->
+  <div id="modalDateConfirm" class="modal-backdrop" style="align-items:center;z-index:1560;" onclick="backdropClose(event, 'modalDateConfirm')">
+    <div class="confirm-sheet">
+      <p class="confirm-msg" style="margin-bottom:8px;color:#92400e;">⚠️ 결제일자를 한 번 더 확인해 주세요</p>
+      <p id="dateModalReason" class="helper-text" style="margin-bottom:10px;color:#334155;"></p>
+      <div id="dateModalDetail" class="dup-modal-detail"></div>
+      <div id="dateModalQuickFixWrap" style="margin-bottom:8px;display:none;">
+        <button type="button" id="btnDateModalQuickFix" class="btn btn-primary btn-sm btn-full" onclick="applyModalSuggestedDate()"></button>
+      </div>
+      <div class="two-col-eq" style="margin-bottom:0;">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="focusDateFromModal()">날짜 직접 수정</button>
+        <button type="button" class="btn btn-soft btn-sm" onclick="proceedSaveWithAnomalyDate()">이 날짜 그대로 저장</button>
       </div>
     </div>
   </div>
@@ -1847,7 +1992,8 @@
         PAYMENTS: 'crm_payments_v2',
         SUPPLIERS: 'crm_suppliers_v2',
         CATEGORIES: 'crm_categories_v1',
-        RECORDS: 'crm_records_v2'
+        RECORDS: 'crm_records_v2',
+        OWNED_IDS: 'crm_owned_ids_v1'
       };
 
       /* ---------------- Default Seed Data ---------------- */
@@ -1929,6 +2075,19 @@
         "  return isFinite(n) ? Math.round(n) : 0;",
         "}",
         "",
+        "function formatSheetDate_(v) {",
+        "  if (!v) return '';",
+        "  if (Object.prototype.toString.call(v) === '[object Date]' && !isNaN(v.getTime())) {",
+        "    return Utilities.formatDate(v, 'Asia/Seoul', 'yyyy-MM-dd');",
+        "  }",
+        "  const s = String(v).trim().replace(/[./]/g, '-');",
+        "  const m = s.match(/(\\d{4})-(\\d{1,2})-(\\d{1,2})/);",
+        "  if (m) {",
+        "    return m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2);",
+        "  }",
+        "  return s;",
+        "}",
+        "",
         "function jsonOut_(obj) {",
         "  return ContentService",
         "    .createTextOutput(JSON.stringify(obj))",
@@ -1993,20 +2152,25 @@
         "  }",
         "}",
         "",
-        "function deleteReceiptRowById(rSheet, targetId) {",
+        "function deleteReceiptRowById(rSheet, targetId, reqAuthor) {",
         "  const idStr = String(targetId || '').trim();",
-        "  if (!idStr) return 0;",
+        "  if (!idStr) return { deletedCount: 0, forbidden: false };",
         "  const lastRow = rSheet.getLastRow();",
-        "  if (lastRow < 2) return 0;",
-        "  const vals = rSheet.getRange(2, 1, lastRow - 1, 1).getValues();",
+        "  if (lastRow < 2) return { deletedCount: 0, forbidden: false };",
+        "  const vals = rSheet.getRange(2, 1, lastRow - 1, 16).getValues();",
+        "  const reqAuth = String(reqAuthor || '').trim();",
         "  let deletedCount = 0;",
         "  for (let i = vals.length - 1; i >= 0; i--) {",
         "    if (String(vals[i][0] || '').trim() === idStr) {",
+        "      const rowAuthor = String(vals[i][15] || '').trim();",
+        "      if (rowAuthor && rowAuthor !== reqAuth) {",
+        "        return { deletedCount: 0, forbidden: true, owner: rowAuthor };",
+        "      }",
         "      rSheet.deleteRow(i + 2);",
         "      deletedCount++;",
         "    }",
         "  }",
-        "  return deletedCount;",
+        "  return { deletedCount: deletedCount, forbidden: false };",
         "}",
         "",
         "function checkAndReserveOcrQuota_(limit) {",
@@ -2102,23 +2266,33 @@
         "    if (params.action === 'delete') {",
         "      const targetId = String(params.id || '').trim();",
         "      if (!targetId) return jsonOut_({ ok: false, action: 'delete', error: '삭제할 ID가 없습니다.' });",
-        "      const deletedCount = deleteReceiptRowById(rSheet, targetId);",
-        "      return jsonOut_({ ok: true, action: 'delete', id: targetId, deleted: deletedCount > 0, deletedCount: deletedCount });",
+        "      const delRes = deleteReceiptRowById(rSheet, targetId, params.author);",
+        "      if (delRes.forbidden) {",
+        "        return jsonOut_({ ok: false, action: 'delete', forbidden: true, error: '다른 직원(' + delRes.owner + ')이 작성한 내역은 삭제할 수 없습니다.' });",
+        "      }",
+        "      return jsonOut_({ ok: true, action: 'delete', id: targetId, deleted: delRes.deletedCount > 0, deletedCount: delRes.deletedCount });",
         "    }",
         "",
         "    const lastRow = rSheet.getLastRow();",
         "    const ids = [];",
+        "    const records = [];",
         "    const sheetProjects = [];",
         "    const seenProj = {};",
         "    const sheetPayments = [];",
         "    const seenPay = {};",
         "    if (lastRow >= 2) {",
-        "      const vals = rSheet.getRange(2, 1, lastRow - 1, 5).getValues();",
+        "      const vals = rSheet.getRange(2, 1, lastRow - 1, 16).getValues();",
         "      for (let i = 0; i < vals.length; i++) {",
-        "        const idVal = String(vals[i][0] || '').trim();",
-        "        if (idVal) ids.push(idVal);",
-        "        const pCode = String(vals[i][2] || '').trim().toUpperCase();",
-        "        const pLabel = String(vals[i][3] || '').trim();",
+        "        const row = vals[i];",
+        "        const idVal = String(row[0] || '').trim();",
+        "        if (!idVal) continue;",
+        "        ids.push(idVal);",
+        "        let orig = {};",
+        "        try {",
+        "          if (row[14]) orig = JSON.parse(String(row[14]));",
+        "        } catch (errJson) { orig = {}; }",
+        "        const pCode = String(row[2] || '').trim().toUpperCase();",
+        "        const pLabel = String(row[3] || '').trim();",
         "        if (pCode || pLabel) {",
         "          const pKey = pCode ? ('C:' + pCode) : ('L:' + pLabel);",
         "          if (!seenProj[pKey]) {",
@@ -2126,11 +2300,37 @@
         "            sheetProjects.push({ code: pCode, label: pLabel });",
         "          }",
         "        }",
-        "        const payLabel = String(vals[i][4] || '').trim();",
+        "        const payLabel = String(row[4] || '').trim();",
         "        if (payLabel && !seenPay[payLabel]) {",
         "          seenPay[payLabel] = true;",
         "          sheetPayments.push(payLabel);",
         "        }",
+        "        const amtCell = row[6];",
+        "        const amtStatus = String(row[12] || '').trim();",
+        "        const noAmount = (amtStatus === '금액미입력') || (amtCell === '' || amtCell === null || amtCell === undefined);",
+        "        const createdVal = row[13];",
+        "        const createdIso = (Object.prototype.toString.call(createdVal) === '[object Date]' && !isNaN(createdVal.getTime()))",
+        "          ? createdVal.toISOString()",
+        "          : String(orig.createdAt || '');",
+        "        records.push({",
+        "          id: idVal,",
+        "          date: formatSheetDate_(row[1]) || String(orig.date || ''),",
+        "          projectId: String(orig.projectId || ''),",
+        "          projectCode: pCode || String(orig.projectCode || ''),",
+        "          projectLabel: pLabel || String(orig.projectLabel || ''),",
+        "          paymentId: String(orig.paymentId || ''),",
+        "          paymentLabel: payLabel || String(orig.paymentLabel || ''),",
+        "          merchant: String(row[5] || '').trim() || String(orig.merchant || ''),",
+        "          amount: noAmount ? '' : parseNum(amtCell),",
+        "          noAmount: noAmount,",
+        "          category: String(row[9] || '').trim() || String(orig.category || ''),",
+        "          memo: String(row[11] || '').trim() || String(orig.memo || ''),",
+        "          time: String(orig.time || ''),",
+        "          approvalNo: String(orig.approvalNo || ''),",
+        "          author: String(row[15] || '').trim() || String(orig.author || '').trim(),",
+        "          createdAt: createdIso,",
+        "          synced: true",
+        "        });",
         "      }",
         "    }",
         "    const cfg = getScriptCfg_();",
@@ -2142,8 +2342,10 @@
         "      pinRequired: Boolean(cfg.pin),",
         "      supportsDelete: true,",
         "      supportsSharedLists: true,",
+        "      supportsSharedRecords: true,",
         "      count: ids.length,",
         "      ids: ids,",
+        "      records: records,",
         "      sharedLists: sharedLists,",
         "      sheetProjects: sheetProjects,",
         "      sheetPayments: sheetPayments",
@@ -2173,8 +2375,11 @@
         "",
         "    if (payload && payload.action === 'delete') {",
         "      const targetId = String(payload.id || '').trim();",
-        "      const deletedCount = deleteReceiptRowById(rSheet, targetId);",
-        "      return jsonOut_({ ok: true, action: 'delete', id: targetId, deleted: deletedCount > 0, deletedCount: deletedCount });",
+        "      const delRes = deleteReceiptRowById(rSheet, targetId, payload.author);",
+        "      if (delRes.forbidden) {",
+        "        return jsonOut_({ ok: false, action: 'delete', forbidden: true, error: '다른 직원(' + delRes.owner + ')이 작성한 내역은 삭제할 수 없습니다.' });",
+        "      }",
+        "      return jsonOut_({ ok: true, action: 'delete', id: targetId, deleted: delRes.deletedCount > 0, deletedCount: delRes.deletedCount });",
         "    }",
         "",
         "    const r = payload.receipt || payload.record || payload;",
@@ -2196,9 +2401,13 @@
         "    const lastRow = rSheet.getLastRow();",
         "    let updated = false;",
         "    if (lastRow >= 2) {",
-        "      const ids = rSheet.getRange(2, 1, lastRow - 1, 1).getValues();",
-        "      for (let i = 0; i < ids.length; i++) {",
-        "        if (String(ids[i][0]) === id) {",
+        "      const rowsInfo = rSheet.getRange(2, 1, lastRow - 1, 16).getValues();",
+        "      for (let i = 0; i < rowsInfo.length; i++) {",
+        "        if (String(rowsInfo[i][0]) === id) {",
+        "          const existingAuthor = String(rowsInfo[i][15] || '').trim();",
+        "          if (existingAuthor && existingAuthor !== author) {",
+        "            return jsonOut_({ ok: false, forbidden: true, error: '다른 직원(' + existingAuthor + ')이 작성한 내역은 수정할 수 없습니다.' });",
+        "          }",
         "          rSheet.getRange(i + 2, 1, 1, 16).setValues([rowValues]);",
         "          updated = true;",
         "          break;",
@@ -2244,6 +2453,11 @@
         skipAmount: false,
         skipAmountManual: false,
         lastKnownAmount: '',
+        ownedIds: {},
+        recordScope: 'all',
+        dateConfirmedVal: '',
+        pendingDateSuggest: '',
+        pendingSubmitForceDup: false,
         isSubmitting: false,
         activeDuplicateId: null
       };
@@ -2383,6 +2597,175 @@
         var day = String(d.getDate()).padStart(2, '0');
         return y + '-' + m + '-' + day;
       }
+
+      /* ---------------- Date Anomaly Check (> 1 Month Difference) ---------------- */
+      function parseLocalDateStr(str) {
+        var m = String(str || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        if (!m) return null;
+        var y = parseInt(m[1], 10);
+        var mo = parseInt(m[2], 10);
+        var d = parseInt(m[3], 10);
+        var dt = new Date(y, mo - 1, d);
+        if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) return null;
+        return { y: y, m: mo, d: d, date: dt };
+      }
+
+      function formatDateDiffKo(diffDays) {
+        var abs = Math.abs(diffDays);
+        var dir = diffDays < 0 ? '전' : '후';
+        if (abs >= 365) {
+          var yrs = Math.floor(abs / 365);
+          var remMo = Math.round((abs % 365) / 30);
+          return remMo > 0 ? ('약 ' + yrs + '년 ' + remMo + '개월 ' + dir) : ('약 ' + yrs + '년 ' + dir);
+        }
+        var mos = Math.floor(abs / 30);
+        if (mos >= 1) {
+          return '약 ' + mos + '개월 ' + dir + ' (' + abs + '일 ' + dir + ')';
+        }
+        return abs + '일 ' + dir;
+      }
+
+      function findNearestSameMonthDay(parsedTarget, todayDate) {
+        if (!parsedTarget) return '';
+        var baseYear = todayDate.getFullYear();
+        var candYears = [baseYear, baseYear - 1, baseYear + 1];
+        var bestStr = '';
+        var bestAbs = Infinity;
+        for (var i = 0; i < candYears.length; i++) {
+          var cy = candYears[i];
+          if (cy === parsedTarget.y) continue;
+          var maxDay = new Date(cy, parsedTarget.m, 0).getDate();
+          var cd = Math.min(parsedTarget.d, maxDay);
+          var cDate = new Date(cy, parsedTarget.m - 1, cd);
+          var diff = Math.abs(Math.round((cDate.getTime() - todayDate.getTime()) / 86400000));
+          if (diff < bestAbs) {
+            bestAbs = diff;
+            bestStr = cy + '-' + String(parsedTarget.m).padStart(2, '0') + '-' + String(cd).padStart(2, '0');
+          }
+        }
+        var origAbs = Math.abs(Math.round((parsedTarget.date.getTime() - todayDate.getTime()) / 86400000));
+        return (bestStr && bestAbs < origAbs && bestAbs <= 30) ? bestStr : '';
+      }
+
+      function checkDateAnomaly(dateStr) {
+        var parsed = parseLocalDateStr(dateStr);
+        if (!parsed) return { isAnomaly: false, diffDays: 0, diffText: '', suggestedDate: '' };
+        var now = new Date();
+        var todayMid = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        var diffDays = Math.round((parsed.date.getTime() - todayMid.getTime()) / 86400000);
+        if (Math.abs(diffDays) <= 30) {
+          return { isAnomaly: false, diffDays: diffDays, diffText: '', suggestedDate: '' };
+        }
+        return {
+          isAnomaly: true,
+          diffDays: diffDays,
+          diffText: formatDateDiffKo(diffDays),
+          suggestedDate: findNearestSameMonthDay(parsed, todayMid)
+        };
+      }
+
+      function refreshDateWarningBanner() {
+        var inp = document.getElementById('inpDate');
+        var wrap = document.getElementById('dateWrap');
+        var box = document.getElementById('dateWarnBox');
+        if (!inp || !box) return;
+        var val = String(inp.value || '').trim();
+        if (state.dateConfirmedVal && state.dateConfirmedVal !== val) {
+          state.dateConfirmedVal = '';
+        }
+        var chk = checkDateAnomaly(val);
+        if (!chk.isAnomaly) {
+          if (wrap) wrap.classList.remove('warn');
+          box.className = 'date-warn-box';
+          box.innerHTML = '';
+          return;
+        }
+        var isConfirmed = (state.dateConfirmedVal === val);
+        if (wrap) {
+          if (isConfirmed) wrap.classList.remove('warn');
+          else wrap.classList.add('warn');
+        }
+        var todayStr = getTodayStr();
+        var quickBtns = '';
+        if (chk.suggestedDate) {
+          quickBtns += '<button type="button" class="btn btn-primary btn-xs" onclick="applyQuickFixDate(\'' + escapeHtml(chk.suggestedDate) + '\')">' + escapeHtml(chk.suggestedDate) + '로 수정</button>';
+        }
+        quickBtns += '<button type="button" class="btn btn-secondary btn-xs" onclick="applyQuickFixDate(\'' + escapeHtml(todayStr) + '\')">오늘(' + escapeHtml(todayStr) + ')로 변경</button>';
+
+        box.className = 'date-warn-box show' + (isConfirmed ? ' confirmed' : '');
+        box.innerHTML =
+          '<div class="date-warn-title">' + (isConfirmed ? '✓ 결제일자 확인 완료' : '⚠️ 결제일자 확인 필요 (오늘 기준 1개월 이상 차이)') + '</div>' +
+          '<div class="date-warn-detail">현재 입력된 날짜 <strong>' + escapeHtml(val) + '</strong>은(는) 오늘 기준 <strong>' + escapeHtml(chk.diffText) + '</strong>입니다. 연도·월 오인식 여부를 확인해 주세요.</div>' +
+          (!isConfirmed ? ('<div class="date-warn-actions">' + quickBtns + '</div>') : '') +
+          '<label class="date-confirm-check">' +
+            '<input type="checkbox"' + (isConfirmed ? ' checked' : '') + ' onchange="toggleDateAnomalyConfirm(this.checked)" />' +
+            '<span>' + escapeHtml(val) + ' 날짜가 실제 결제일자가 맞음을 확인했습니다</span>' +
+          '</label>';
+      }
+
+      window.applyQuickFixDate = function (newDateStr) {
+        var inp = document.getElementById('inpDate');
+        if (!inp || !newDateStr) return;
+        inp.value = newDateStr;
+        state.dateConfirmedVal = '';
+        refreshDateWarningBanner();
+        clearSaveStatus();
+        refreshDuplicateBanner();
+        showToast('결제일자가 ' + newDateStr + '로 수정되었습니다.');
+      };
+
+      window.toggleDateAnomalyConfirm = function (checked) {
+        var val = String(document.getElementById('inpDate').value || '').trim();
+        state.dateConfirmedVal = checked ? val : '';
+        refreshDateWarningBanner();
+        if (checked) showToast('결제일자 확인 완료');
+      };
+
+      function openDateConfirmModal(dateStr, chk, forceDup) {
+        state.pendingSubmitForceDup = !!forceDup;
+        state.pendingDateSuggest = chk.suggestedDate || '';
+        document.getElementById('dateModalReason').textContent =
+          '입력된 결제일자(' + dateStr + ')가 오늘 기준 ' + chk.diffText + '로 1개월 이상 차이납니다. 연도나 월이 잘못 인식되지 않았는지 확인해 주세요.';
+        document.getElementById('dateModalDetail').innerHTML =
+          '<div><strong>현재 입력 날짜:</strong> ' + escapeHtml(dateStr) + ' (' + escapeHtml(chk.diffText) + ')</div>' +
+          '<div style="color:#475569;margin-top:3px;"><strong>오늘 날짜:</strong> ' + escapeHtml(getTodayStr()) + '</div>';
+        var qWrap = document.getElementById('dateModalQuickFixWrap');
+        var qBtn = document.getElementById('btnDateModalQuickFix');
+        if (qWrap && qBtn) {
+          if (chk.suggestedDate) {
+            qBtn.textContent = chk.suggestedDate + '로 바로 수정하기';
+            qWrap.style.display = 'block';
+          } else {
+            qWrap.style.display = 'none';
+          }
+        }
+        document.getElementById('modalDateConfirm').classList.add('open');
+      }
+
+      window.applyModalSuggestedDate = function () {
+        var target = state.pendingDateSuggest;
+        document.getElementById('modalDateConfirm').classList.remove('open');
+        if (target) {
+          window.applyQuickFixDate(target);
+        }
+      };
+
+      window.focusDateFromModal = function () {
+        document.getElementById('modalDateConfirm').classList.remove('open');
+        var inp = document.getElementById('inpDate');
+        if (inp) {
+          inp.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          setTimeout(function () { inp.focus(); }, 200);
+        }
+      };
+
+      window.proceedSaveWithAnomalyDate = function () {
+        document.getElementById('modalDateConfirm').classList.remove('open');
+        var val = String(document.getElementById('inpDate').value || '').trim();
+        state.dateConfirmedVal = val;
+        refreshDateWarningBanner();
+        window.submitRecord(state.pendingSubmitForceDup, true);
+      };
 
       var toastTimer = null;
       function showToast(msg) {
@@ -2713,12 +3096,129 @@
           state.categories = DEFAULT_CATEGORIES.slice();
         }
 
+        var rawOwned = readFirstExisting([KEYS.OWNED_IDS]);
+        var loadedOwned = safeParseJSON(rawOwned, []);
+        state.ownedIds = {};
+        if (Array.isArray(loadedOwned)) {
+          for (var oi = 0; oi < loadedOwned.length; oi++) {
+            if (loadedOwned[oi]) state.ownedIds[String(loadedOwned[oi])] = true;
+          }
+        }
+
         var rawRec = readFirstExisting([KEYS.RECORDS, 'receipt_records', 'records']);
         var loadedRec = safeParseJSON(rawRec, []);
         state.records = Array.isArray(loadedRec) ? loadedRec : [];
 
+        // Preserve ownership of pre-existing local records created on this device
+        var ownedAdded = false;
+        for (var ri = 0; ri < state.records.length; ri++) {
+          var lr = state.records[ri];
+          if (lr && lr.id && !lr.remoteOnly && !state.ownedIds[lr.id]) {
+            var lrAuth = String(lr.author || '').trim();
+            if (!lrAuth || !state.userName || lrAuth === state.userName) {
+              state.ownedIds[lr.id] = true;
+              ownedAdded = true;
+            }
+          }
+        }
+        if (ownedAdded) persistOwnedIds();
+
         // Auto-recover any saved projects/payments referenced by existing records & re-link IDs
         reconcileMasterData(null, null, true);
+      }
+
+      function persistOwnedIds() {
+        safeStorage.set(KEYS.OWNED_IDS, JSON.stringify(Object.keys(state.ownedIds || {})));
+      }
+
+      function isRecordOwnedByMe(r) {
+        if (!r) return false;
+        if (!r.synced) return true;
+        var me = String(state.userName || '').trim();
+        var recAuth = String(r.author || '').trim();
+        if (recAuth) {
+          return !!me && recAuth === me;
+        }
+        return !!state.ownedIds[r.id];
+      }
+
+      function mergeServerRecords(serverRecords, serverIds) {
+        if (!Array.isArray(serverRecords)) return false;
+        var localById = {};
+        for (var i = 0; i < state.records.length; i++) {
+          var lr = state.records[i];
+          if (lr && lr.id) localById[String(lr.id).trim()] = lr;
+        }
+
+        var merged = [];
+        var seen = {};
+
+        // 1. Add all live records from Google Sheet (all employees)
+        for (var j = 0; j < serverRecords.length; j++) {
+          var sr = serverRecords[j];
+          if (!sr || !sr.id) continue;
+          var sid = String(sr.id).trim();
+          if (seen[sid]) continue;
+          seen[sid] = true;
+          var prev = localById[sid] || null;
+          var isLocalOwn = !!state.ownedIds[sid];
+          merged.push({
+            id: sid,
+            createdAt: sr.createdAt || (prev && prev.createdAt) || '',
+            projectId: sr.projectId || (prev && prev.projectId) || '',
+            projectCode: sr.projectCode || (prev && prev.projectCode) || '',
+            projectLabel: sr.projectLabel || (prev && prev.projectLabel) || '',
+            category: sr.category || (prev && prev.category) || '',
+            paymentId: sr.paymentId || (prev && prev.paymentId) || '',
+            paymentLabel: sr.paymentLabel || (prev && prev.paymentLabel) || '',
+            merchant: sr.merchant || (prev && prev.merchant) || '',
+            date: sr.date || (prev && prev.date) || '',
+            time: sr.time || (prev && prev.time) || '',
+            approvalNo: sr.approvalNo || (prev && prev.approvalNo) || '',
+            amount: sr.noAmount ? '' : (sr.amount !== '' && sr.amount != null ? sr.amount : (prev ? prev.amount : '')),
+            noAmount: !!sr.noAmount,
+            memo: sr.memo != null ? sr.memo : ((prev && prev.memo) || ''),
+            author: String(sr.author || (prev && prev.author) || '').trim(),
+            synced: true,
+            remoteOnly: !isLocalOwn
+          });
+        }
+
+        // 2. Keep local unsynced records (and any locally owned records not yet in serverIds)
+        for (var k = 0; k < state.records.length; k++) {
+          var loc = state.records[k];
+          if (!loc || !loc.id) continue;
+          var lid = String(loc.id).trim();
+          if (seen[lid]) continue;
+          if (!loc.synced) {
+            seen[lid] = true;
+            merged.push(loc);
+          } else if (state.ownedIds[lid]) {
+            // Was previously synced, but deleted in Google Sheet -> keep locally marked as unsynced only if user wants?
+            // Actually, if it was deleted in Sheet, mark synced=false so user sees it's not in Sheet (consistent with verifyRecordsWithSheet!)
+            seen[lid] = true;
+            loc.synced = false;
+            merged.push(loc);
+          }
+        }
+
+        // Sort newest date first, then newest createdAt first
+        merged.sort(function (a, b) {
+          var da = String(a.date || '');
+          var db = String(b.date || '');
+          if (da !== db) return db.localeCompare(da);
+          var ca = String(a.createdAt || '');
+          var cb = String(b.createdAt || '');
+          return cb.localeCompare(ca);
+        });
+
+        state.records = merged;
+        reconcileMasterData(null, null, false);
+        persistRecords();
+        renderSelects();
+        renderRecords();
+        refreshDuplicateBanner();
+        return true;
       }
 
       var sharedListsPushTimer = null;
@@ -3723,6 +4223,7 @@
           return;
         }
         var r = dup.record;
+        var canEditDup = isRecordOwnedByMe(r);
         box.className = 'dup-warn-box show';
         box.innerHTML =
           '<div class="dup-warn-title">⚠️ 이미 저장된 동일한 영수증입니다 (중복 저장 차단됨)</div>' +
@@ -3730,12 +4231,16 @@
             escapeHtml(dup.reason) + '<br>' +
             '<strong>기존 내역:</strong> ' + escapeHtml(r.projectLabel) + ' · ' + escapeHtml(r.merchant) +
             ' · ' + escapeHtml(formatRecordAmountText(r)) + (r.memo ? ' (' + escapeHtml(r.memo) + ')' : '') +
+            (r.author ? (' · 작성자: ' + escapeHtml(r.author)) : '') +
           '</div>' +
-          '<button type="button" class="btn btn-secondary btn-xs" onclick="loadRecordForEdit(\'' + escapeHtml(r.id) + '\')">기존 내역 수정으로 전환</button>';
+          (canEditDup
+            ? '<button type="button" class="btn btn-secondary btn-xs" onclick="loadRecordForEdit(\'' + escapeHtml(r.id) + '\')">기존 내역 수정으로 전환</button>'
+            : '<div style="font-size:12px;font-weight:700;color:#7f1d1d;">※ 다른 직원이 이미 등록한 내역입니다 (읽기 전용)</div>');
       }
 
       function openDuplicateModal(dup) {
         var r = dup.record;
+        var canEditDup = isRecordOwnedByMe(r);
         state.activeDuplicateId = r.id;
         document.getElementById('dupModalReason').textContent = dup.reason;
         document.getElementById('dupModalDetail').innerHTML =
@@ -3745,7 +4250,14 @@
             escapeHtml(r.date) + (r.time ? ' ' + escapeHtml(r.time) : '') +
             ' · ' + escapeHtml(formatRecordAmountText(r)) + ' · ' + escapeHtml(r.paymentLabel) +
             (r.approvalNo ? ' · 승인 ' + escapeHtml(r.approvalNo) : '') +
+            (r.author ? ' · 👤 ' + escapeHtml(r.author) : '') +
           '</div>';
+        var editBtn = document.getElementById('btnDupEditExisting');
+        var btnRow = document.getElementById('dupBtnRow');
+        if (editBtn && btnRow) {
+          editBtn.style.display = canEditDup ? '' : 'none';
+          btnRow.style.gridTemplateColumns = canEditDup ? 'minmax(0, 1fr) minmax(0, 1fr)' : '1fr';
+        }
         var forceWrap = document.getElementById('dupForceWrap');
         if (forceWrap) {
           forceWrap.style.display = dup.exact ? 'none' : 'block';
@@ -3817,17 +4329,45 @@
         return dupIds;
       }
 
+      window.setRecordScope = function (scope) {
+        state.recordScope = (scope === 'mine') ? 'mine' : 'all';
+        renderRecords();
+      };
+
+      function getScopedRecords() {
+        if (state.recordScope === 'mine') {
+          return state.records.filter(isRecordOwnedByMe);
+        }
+        return state.records;
+      }
+
       function renderRecords() {
+        var allCount = state.records.length;
+        var myCount = state.records.filter(isRecordOwnedByMe).length;
+        var tabAll = document.getElementById('tabScopeAll');
+        var tabMine = document.getElementById('tabScopeMine');
+        if (tabAll) {
+          tabAll.textContent = '전체 직원 (' + allCount + '건)';
+          if (state.recordScope === 'all') tabAll.classList.add('active');
+          else tabAll.classList.remove('active');
+        }
+        if (tabMine) {
+          tabMine.textContent = '내 내역만 (' + myCount + '건)';
+          if (state.recordScope === 'mine') tabMine.classList.add('active');
+          else tabMine.classList.remove('active');
+        }
+
         var filterProj = (document.getElementById('filterProject').value || '').trim();
         var filterCatEl = document.getElementById('filterCategory');
         var filterCat = filterCatEl ? (filterCatEl.value || '').trim() : '';
         var query = (document.getElementById('filterSearch').value || '').trim().toLowerCase();
 
-        var filtered = state.records.filter(function (rec) {
+        var baseList = getScopedRecords();
+        var filtered = baseList.filter(function (rec) {
           if (filterProj && rec.projectLabel !== filterProj) return false;
           if (filterCat && (rec.category || '') !== filterCat) return false;
           if (query) {
-            var hay = (rec.projectLabel + ' ' + (rec.category || '') + ' ' + rec.merchant + ' ' + rec.memo + ' ' + rec.paymentLabel + ' ' + rec.date).toLowerCase();
+            var hay = (rec.projectLabel + ' ' + (rec.category || '') + ' ' + rec.merchant + ' ' + rec.memo + ' ' + rec.paymentLabel + ' ' + rec.date + ' ' + (rec.author || '')).toLowerCase();
             if (hay.indexOf(query) === -1) return false;
           }
           return true;
@@ -3836,10 +4376,10 @@
         var total = 0;
         for (var i = 0; i < filtered.length; i++) total += Number(filtered[i].amount || 0);
 
-        document.getElementById('summaryCount').textContent = '총 ' + filtered.length + '건';
+        document.getElementById('summaryCount').textContent = (state.recordScope === 'mine' ? '내 내역 ' : '전체 ') + filtered.length + '건';
         document.getElementById('summaryTotal').textContent = formatNumber(total) + '원';
 
-        var totalPending = state.records.filter(function (rec) { return !rec.synced; }).length;
+        var totalPending = state.records.filter(function (rec) { return !rec.synced && isRecordOwnedByMe(rec); }).length;
         var pendingBar = document.getElementById('pendingSyncBar');
         var pendingTxt = document.getElementById('pendingSyncText');
         if (pendingBar && pendingTxt) {
@@ -3853,7 +4393,7 @@
 
         var wrap = document.getElementById('recordList');
         if (!filtered.length) {
-          wrap.innerHTML = '<div class="empty-state">저장된 지출 내역이 없습니다.</div>';
+          wrap.innerHTML = '<div class="empty-state">' + (state.recordScope === 'mine' ? '내가 작성한 지출 내역이 없습니다.' : '저장된 지출 내역이 없습니다.') + '</div>';
           return;
         }
 
@@ -3861,13 +4401,29 @@
         var html = '';
         for (var j = 0; j < filtered.length; j++) {
           var r = filtered[j];
+          var isMine = isRecordOwnedByMe(r);
           var syncBadge = r.synced
             ? '<span class="sync-tag ok">시트 전송됨</span>'
             : '<span class="sync-tag wait">미전송</span>';
           var dupBadge = dupSet[r.id] ? '<span class="sync-tag dup">중복 의심</span>' : '';
           var catBadge = r.category ? '<span class="cat-tag">' + escapeHtml(r.category) + '</span>' : '';
+          var authorLabel = r.author ? ('👤 ' + r.author) : (isMine ? '' : '👤 기존 등록');
+          var readonlyBadge = isMine ? '' : '<span class="readonly-tag">읽기 전용</span>';
+          var actionsHtml = isMine
+            ? (
+                '<div class="record-actions">' +
+                  (!r.synced && state.sheetUrl ? '<button type="button" class="btn btn-soft btn-xs" onclick="resendRecord(\'' + escapeHtml(r.id) + '\')">시트 전송</button>' : '') +
+                  '<button type="button" class="btn btn-soft btn-xs" onclick="loadRecordForEdit(\'' + escapeHtml(r.id) + '\')">수정</button>' +
+                  '<button type="button" class="btn btn-danger-soft btn-xs" onclick="deleteRecord(\'' + escapeHtml(r.id) + '\')">삭제</button>' +
+                '</div>'
+              )
+            : (
+                '<div class="record-actions" style="justify-content:flex-start;">' +
+                  '<span class="record-readonly-note">🔒 ' + escapeHtml(r.author ? (r.author + '님 작성 · 읽기 전용') : '다른 직원/기존 등록 · 읽기 전용') + '</span>' +
+                '</div>'
+              );
           html +=
-            '<div class="record-item">' +
+            '<div class="record-item' + (isMine ? '' : ' readonly') + '">' +
               '<div class="record-top">' +
                 '<div class="record-proj">' + escapeHtml(r.projectLabel) + '</div>' +
                 '<div class="record-amount">' + (isNoAmountRecord(r) ? '<span style="color:#64748b;font-size:13.5px;font-weight:700;">금액 미입력</span>' : (formatNumber(r.amount) + '원')) + '</div>' +
@@ -3878,15 +4434,12 @@
                 '<span>' + escapeHtml(r.date) + (r.time ? ' ' + escapeHtml(r.time) : '') + '</span>' +
                 '<span>' + escapeHtml(r.paymentLabel) + '</span>' +
                 (r.approvalNo ? '<span>승인 ' + escapeHtml(r.approvalNo) + '</span>' : '') +
-                (r.author ? '<span>👤 ' + escapeHtml(r.author) + '</span>' : '') +
+                (authorLabel ? '<span>' + escapeHtml(authorLabel) + '</span>' : '') +
                 syncBadge +
+                readonlyBadge +
                 dupBadge +
               '</div>' +
-              '<div class="record-actions">' +
-                (!r.synced && state.sheetUrl ? '<button type="button" class="btn btn-soft btn-xs" onclick="resendRecord(\'' + escapeHtml(r.id) + '\')">시트 전송</button>' : '') +
-                '<button type="button" class="btn btn-soft btn-xs" onclick="loadRecordForEdit(\'' + escapeHtml(r.id) + '\')">수정</button>' +
-                '<button type="button" class="btn btn-danger-soft btn-xs" onclick="deleteRecord(\'' + escapeHtml(r.id) + '\')">삭제</button>' +
-              '</div>' +
+              actionsHtml +
             '</div>';
         }
         wrap.innerHTML = html;
@@ -4747,7 +5300,10 @@
           state.pinRequired = !!data.pinRequired;
 
           var appliedLists = applySharedListsFromServer(data.sharedLists, data.sheetProjects, data.sheetPayments, !!isManualPull);
-          if (Array.isArray(data.ids) && state.records.length) {
+          var mergedSharedRecords = false;
+          if (Array.isArray(data.records)) {
+            mergedSharedRecords = mergeServerRecords(data.records, data.ids);
+          } else if (Array.isArray(data.ids) && state.records.length) {
             var idSet = {};
             for (var i = 0; i < data.ids.length; i++) idSet[String(data.ids[i]).trim()] = true;
             var changed = false;
@@ -5120,7 +5676,7 @@
           var catListStr = state.categories.slice(0, 15).join('|');
           var prompt =
             '한국 법인카드 영수증/거래명세서 이미지에서 실제 보이는 글자만 JSON으로 추출(추측·생성 금지): ' +
-            '{"projectCode":"이미지에 직접 적힌 공사번호(영문+숫자-숫자 형태)만 그대로 추출. 안 보이면 반드시 빈 문자열. 단말기·승인·사업자·가맹점번호 제외","projectHint":"여백에 손글씨나 비고로 적힌 현장명/프로젝트명만 그대로 추출(없으면 빈 문자열)","cardNumber":"인쇄된 신용/체크카드번호(*포함 그대로·계좌번호 제외)","paymentType":"카드|현금|정기결제 (현금영수증·현금결제 표기가 명확할 때만 현금, 거래명세서 등 카드번호·현금 표기가 없으면 빈 문자열)","category":"영수증 성격에 맞는 계정과목 1개 선택(' + catListStr + ')","merchant":"가맹점/공급업체 상호명만(대표자·성명 제외)","date":"YYYY-MM-DD","time":"HH:MM","approvalNo":"승인번호(숫자만)","amount":숫자,"memo":"품목 또는 하단 손글씨 적요 요약"}. ' +
+            '{"projectCode":"이미지에 직접 적힌 공사번호(영문+숫자-숫자 형태)만 그대로 추출. 안 보이면 반드시 빈 문자열. 단말기·승인·사업자·가맹점번호 제외","projectHint":"여백에 손글씨나 비고로 적힌 현장명/프로젝트명만 그대로 추출(없으면 빈 문자열)","cardNumber":"인쇄된 신용/체크카드번호(*포함 그대로·계좌번호 제외)","paymentType":"카드|현금|정기결제 (현금영수증·현금결제 표기가 명확할 때만 현금, 거래명세서 등 카드번호·현금 표기가 없으면 빈 문자열)","category":"영수증 성격에 맞는 계정과목 1개 선택(' + catListStr + ')","merchant":"가맹점/공급업체 상호명만(대표자·성명 제외)","date":"YYYY-MM-DD (오늘 날짜 참고: ' + getTodayStr() + ', 2자리 연도 예:26.12.15는 ' + getTodayStr().slice(0, 4) + '년으로 해석하고 흐린 연도 2016/2026 오인식 주의)","time":"HH:MM","approvalNo":"승인번호(숫자만)","amount":숫자,"memo":"품목 또는 하단 손글씨 적요 요약"}. ' +
             '이미지에 없는 항목은 반드시 빈 문자열("")로 출력.';
 
           var genConfig = {
@@ -5242,10 +5798,12 @@
         }
 
         // 4. Date
+        state.dateConfirmedVal = '';
         var rawDate = String(data.date || '').trim().replace(/[./]/g, '-');
         if (/^\d{4}-\d{2}-\d{2}$/.test(rawDate)) {
           document.getElementById('inpDate').value = rawDate;
         }
+        refreshDateWarningBanner();
 
         // 5. Memo first (needed together with merchant to detect forklift slips & account category)
         document.getElementById('inpMemo').value = data.memo ? String(data.memo).trim() : '';
@@ -5285,9 +5843,13 @@
 
         refreshDuplicateBanner();
         var dupFound = findDuplicateRecord(getCurrentFormCandidate(), document.getElementById('editingRecordId').value);
+        var dateAnomaly = checkDateAnomaly(document.getElementById('inpDate').value);
         if (dupFound) {
           setStatusBox('aiStatusBox', 'warn', '⚠️ 판독 완료 (' + routeInfo + ') · 이미 저장된 동일한 영수증으로 확인되었습니다.');
           showToast('이미 저장된 동일한 영수증입니다.');
+        } else if (dateAnomaly.isAnomaly) {
+          setStatusBox('aiStatusBox', 'warn', '⚠️ 판독 완료 (' + routeInfo + ') · 결제일자(' + document.getElementById('inpDate').value + ')가 오늘 기준 ' + dateAnomaly.diffText + '입니다. 날짜를 확인해 주세요!');
+          showToast('결제일자(' + document.getElementById('inpDate').value + ') 확인 필요 (1개월 이상 차이)');
         } else {
           setStatusBox('aiStatusBox', 'success', '✓ AI 영수증 판독 완료 (' + routeInfo + ') · 아래 내용을 확인 후 저장하세요.');
         }
@@ -5320,7 +5882,9 @@
         state.currentTime = '';
         state.skipAmountManual = false;
         state.lastKnownAmount = '';
+        state.dateConfirmedVal = '';
         applySkipAmountUI(false, '');
+        refreshDateWarningBanner();
         document.getElementById('btnSubmitRecord').textContent = '지출 내역 저장 및 구글시트 전송';
         setStatusBox('saveStatusBox', '', '');
         clearSyncListStatus(false);
@@ -5442,7 +6006,8 @@
         try {
           var sep = state.sheetUrl.indexOf('?') === -1 ? '?' : '&';
           var pinPart = state.companyPin ? ('&pin=' + encodeURIComponent(state.companyPin)) : '';
-          var delUrl = state.sheetUrl + sep + 'action=delete&id=' + encodeURIComponent(idStr) + pinPart + '&t=' + Date.now();
+          var authPart = state.userName ? ('&author=' + encodeURIComponent(state.userName)) : '';
+          var delUrl = state.sheetUrl + sep + 'action=delete&id=' + encodeURIComponent(idStr) + pinPart + authPart + '&t=' + Date.now();
           var res = await fetchWithTimeout(delUrl, {
             method: 'GET',
             mode: 'cors',
@@ -5501,10 +6066,28 @@
         }
         var btn = document.getElementById('btnVerifySheet');
         if (btn && !silent) btn.disabled = true;
-        if (!silent) setStatusBox(targetBox, 'info', '실제 구글시트 데이터와 전송 상태를 대조 중...');
+        if (!silent) setStatusBox(targetBox, 'info', '구글시트 전 직원 지출 내역 및 공용 목록 동기화 중...');
 
         try {
           var data = await fetchSheetRecordIds(url);
+          state.serverAi = !!data.serverAi;
+          applySharedListsFromServer(data.sharedLists, data.sheetProjects, data.sheetPayments, false);
+          renderBadges();
+
+          if (Array.isArray(data.records)) {
+            mergeServerRecords(data.records, data.ids);
+            var unsyncedCnt = state.records.filter(function (rec) { return !rec.synced && isRecordOwnedByMe(rec); }).length;
+            var syncedCnt = state.records.filter(function (rec) { return !!rec.synced; }).length;
+            if (!silent) {
+              if (unsyncedCnt > 0) {
+                setStatusBox(targetBox, 'warn', '동기화 완료: 전체 시트 ' + syncedCnt + '건 불러옴 · 미전송 ' + unsyncedCnt + '건 발견 (아래 [미전송 일괄 전송]으로 보낼 수 있습니다)');
+              } else {
+                setStatusBox(targetBox, 'success', '✓ 동기화 완료: 전 직원 구글시트 내역 ' + syncedCnt + '건을 최신으로 불러왔습니다.', targetBox === 'syncListStatus' ? 4500 : 0);
+              }
+            }
+            return;
+          }
+
           if (!Array.isArray(data.ids)) {
             if (!silent) {
               setStatusBox(targetBox, 'warn', '시트 연결은 정상이지만 목록 대조 기능(doGet ids)이 아직 Apps Script에 반영되지 않았습니다. [구글시트] 메뉴의 최신 코드를 배포해 주세요.');
@@ -5536,21 +6119,21 @@
 
           if (!silent) {
             if (unsyncedCount > 0) {
-              setStatusBox(targetBox, 'warn', '대조 완료: 시트 저장 확인 ' + syncedCount + '건 · 시트에 없는 미전송 ' + unsyncedCount + '건 발견 (아래 [미전송 일괄 전송]으로 보낼 수 있습니다)');
+              setStatusBox(targetBox, 'warn', '대조 완료: 시트 저장 확인 ' + syncedCount + '건 · 미전송 ' + unsyncedCount + '건 발견 (전 직원 내역 조회는 Apps Script 최신 버전 재배포 필요)');
             } else {
-              setStatusBox(targetBox, 'success', '✓ 대조 완료: 앱의 ' + syncedCount + '건 모두 구글시트에 정상 저장되어 있습니다.', targetBox === 'syncListStatus' ? 4500 : 0);
+              setStatusBox(targetBox, 'warn', '시트 대조 완료(' + syncedCount + '건) · 전 직원 내역 전체 조회를 쓰려면 Apps Script 최신 코드를 새 버전으로 배포해 주세요.');
             }
           }
         } catch (err) {
           if (!silent) {
-            setStatusBox(targetBox, 'error', '시트 대조 실패: ' + err.message);
+            setStatusBox(targetBox, 'error', '시트 동기화 실패: ' + err.message);
           }
         } finally {
           if (btn && !silent) btn.disabled = false;
         }
       };
 
-      window.submitRecord = async function (forceSave) {
+      window.submitRecord = async function (forceSave, forceDateOk) {
         if (state.isSubmitting) return;
 
         var projId = document.getElementById('selProject').value;
@@ -5569,11 +6152,26 @@
         if (!date) { showToast('결제일자를 선택해 주세요.'); return; }
         if (!skipAmt && !amount) { showToast('합계 금액을 입력하거나 [금액 입력 안 함]을 선택해 주세요.'); return; }
 
+        // Check > 1 month date anomaly before saving
+        var dateChk = checkDateAnomaly(date);
+        if (dateChk.isAnomaly && !forceDateOk && state.dateConfirmedVal !== date) {
+          refreshDateWarningBanner();
+          openDateConfirmModal(date, dateChk, forceSave);
+          return;
+        }
+
         var proj = state.projects.find(function (p) { return p.id === projId; });
         var pay = state.payments.find(function (pm) { return pm.id === payId; });
         if (!proj || !pay) return;
 
         var editId = document.getElementById('editingRecordId').value;
+        if (editId) {
+          var existingRec = state.records.find(function (r) { return r.id === editId; });
+          if (existingRec && !isRecordOwnedByMe(existingRec)) {
+            showToast('다른 직원이 작성한 내역은 수정할 수 없습니다.');
+            return;
+          }
+        }
         var paymentLabel = formatPaymentLabel(pay);
 
         // Block duplicate receipts before saving or sending to Google Sheets
@@ -5618,12 +6216,15 @@
           noAmount: skipAmt,
           memo: memo,
           author: state.userName || '',
-          synced: false
+          synced: false,
+          remoteOnly: false
         };
 
         var sheetErr = '';
         try {
           // 1. Save locally FIRST so receipt data is never lost even if mobile network stalls
+          state.ownedIds[record.id] = true;
+          persistOwnedIds();
           if (editId) {
             var idx = state.records.findIndex(function (r) { return r.id === editId; });
             if (idx !== -1) state.records[idx] = record;
@@ -5669,6 +6270,10 @@
       window.loadRecordForEdit = function (id) {
         var r = state.records.find(function (item) { return item.id === id; });
         if (!r) return;
+        if (!isRecordOwnedByMe(r)) {
+          showToast('다른 직원이 작성한 내역은 읽기 전용입니다.');
+          return;
+        }
         clearSaveStatus();
         document.getElementById('editingRecordId').value = r.id;
 
@@ -5714,6 +6319,8 @@
         renderCategoryQuickChips();
         document.getElementById('inpMerchant').value = r.merchant || '';
         document.getElementById('inpDate').value = r.date || getTodayStr();
+        state.dateConfirmedVal = '';
+        refreshDateWarningBanner();
         document.getElementById('inpMemo').value = r.memo || '';
         var recNoAmt = isNoAmountRecord(r);
         state.skipAmountManual = true;
@@ -5735,6 +6342,10 @@
       window.deleteRecord = function (id) {
         var target = state.records.find(function (r) { return r.id === id; });
         if (!target) return;
+        if (!isRecordOwnedByMe(target)) {
+          showToast('다른 직원이 작성한 내역은 삭제할 수 없습니다.');
+          return;
+        }
 
         var shouldDeleteSheet = !!(state.sheetUrl && target.synced);
         var confirmMsg = shouldDeleteSheet
@@ -5853,9 +6464,10 @@
           var countMsg = typeof data.count === 'number' ? (' · 현재 시트 ' + data.count + '건 확인됨') : '';
           var aiMsg = data.serverAi ? ' · 사내 공용 AI 활성' : ' · 서버 AI 미설정';
           var delMsg = data.supportsDelete ? ' · 동시 삭제 지원' : '';
+          var recMsg = data.supportsSharedRecords ? ' · 전 직원 조회 지원' : ' · 전 직원 조회 미반영(재배포 필요)';
           state.serverAi = !!data.serverAi;
           renderBadges();
-          setStatusBox('sheetTestStatus', 'success', '✓ 구글시트 웹 앱 연결 정상!' + countMsg + aiMsg + delMsg);
+          setStatusBox('sheetTestStatus', 'success', '✓ 구글시트 웹 앱 연결 정상!' + countMsg + aiMsg + delMsg + recMsg);
         } catch (err) {
           setStatusBox('sheetTestStatus', 'error', '연결 실패: ' + err.message);
         } finally {
@@ -6467,15 +7079,17 @@
       }
 
       window.exportRecordsXLSX = function () {
-        if (!state.records.length) {
+        var list = getScopedRecords();
+        if (!list.length) {
           showToast('내보낼 지출 내역이 없습니다.');
           return;
         }
         try {
-          var xlsxBytes = buildXlsxWorkbook(state.records);
-          var filename = '법인카드_영수증_' + getTodayStr() + '.xlsx';
+          var xlsxBytes = buildXlsxWorkbook(list);
+          var scopeTag = state.recordScope === 'mine' ? '내내역_' : '전체_';
+          var filename = '법인카드_영수증_' + scopeTag + getTodayStr() + '.xlsx';
           triggerDownload(filename, xlsxBytes, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-          showToast('엑셀(.xlsx) 파일이 저장되었습니다.');
+          showToast((state.recordScope === 'mine' ? '내 내역 ' : '전체 ') + list.length + '건 엑셀(.xlsx) 저장됨');
         } catch (err) {
           showToast('엑셀 생성 오류: ' + (err && err.message ? err.message : '다시 시도해 주세요.'));
         }
@@ -6487,15 +7101,16 @@
       }
 
       window.exportRecordsCSV = function () {
-        if (!state.records.length) {
+        var list = getScopedRecords();
+        if (!list.length) {
           showToast('내보낼 지출 내역이 없습니다.');
           return;
         }
         var lines = [
           ['결제일자', '공사번호', '프로젝트명', '계정과목', '결제수단', '가맹점/공급업체', '합계금액', '품목/적요', '시트전송', '작성자'].map(csvCell).join(',')
         ];
-        for (var i = 0; i < state.records.length; i++) {
-          var r = state.records[i];
+        for (var i = 0; i < list.length; i++) {
+          var r = list[i];
           lines.push([
             r.date,
             r.projectCode || '',
@@ -6537,6 +7152,9 @@
               if (fid === 'inpMerchant' || fid === 'inpMemo') {
                 syncForkliftAmountOnInput();
                 syncCategoryOnInput();
+              }
+              if (fid === 'inpDate') {
+                refreshDateWarningBanner();
               }
               clearSaveStatus();
               refreshDuplicateBanner();
