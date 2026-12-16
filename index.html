@@ -221,12 +221,14 @@
       justify-content: space-between;
       gap: 8px;
       margin-bottom: 14px;
+      flex-wrap: wrap;
     }
 
     .section-title-wrap {
       display: flex;
       align-items: center;
       gap: 8px;
+      flex-shrink: 0;
     }
 
     .step-num {
@@ -249,6 +251,7 @@
       font-weight: 800;
       color: #0f172a;
       letter-spacing: -0.3px;
+      white-space: nowrap;
     }
 
     .pill-info {
@@ -1428,7 +1431,7 @@
     <!-- Header -->
     <header class="app-header">
       <div class="header-top">
-        <h1 class="app-title">법인카드 영수증 정리 <span class="ver-tag">v3.4</span></h1>
+        <h1 class="app-title">법인카드 영수증 정리 <span class="ver-tag">v3.5</span></h1>
         <div class="badge-group">
           <button type="button" id="badgeUser" class="status-badge" onclick="openModal('modalTeam')">👤 미접속</button>
           <button type="button" id="badgeAi" class="status-badge" onclick="openModal('modalTeam')">AI 미연결</button>
@@ -5893,7 +5896,7 @@
 
       function fetchWithTimeout(url, options, timeoutMs) {
         var ms = timeoutMs || 15000;
-        var opts = Object.assign({}, options || {});
+        var opts = Object.assign({ credentials: 'omit' }, options || {});
         var controller = (typeof AbortController !== 'undefined') ? new AbortController() : null;
         if (controller) opts.signal = controller.signal;
 
@@ -5912,9 +5915,16 @@
 
           fetch(url, opts).then(function (res) {
             if (settled) return;
-            settled = true;
-            clearTimeout(timer);
-            resolve(res);
+            return res.text().then(function (bodyText) {
+              if (settled) return;
+              settled = true;
+              clearTimeout(timer);
+              resolve({
+                ok: res.ok,
+                status: res.status,
+                text: function () { return Promise.resolve(bodyText); }
+              });
+            });
           }).catch(function (err) {
             if (settled) return;
             settled = true;
@@ -5955,8 +5965,22 @@
         return data;
       }
 
-      async function sendToGoogleSheet(record) {
+      function doesServerRecordMatchLocal(sr, localRec) {
+        if (!sr || !localRec) return false;
+        if (String(sr.id || '').trim() !== String(localRec.id || '').trim()) return false;
+        if (String(sr.date || '').trim() !== String(localRec.date || '').trim()) return false;
+        if (String(sr.merchant || '').trim() !== String(localRec.merchant || '').trim()) return false;
+        if (String(sr.memo || '').trim() !== String(localRec.memo || '').trim()) return false;
+        var srNoAmt = Boolean(sr.noAmount || sr.amount === '' || sr.amount == null);
+        var locNoAmt = Boolean(localRec.noAmount || localRec.amount === '' || localRec.amount == null);
+        if (srNoAmt !== locNoAmt) return false;
+        if (!locNoAmt && Number(sr.amount || 0) !== Number(localRec.amount || 0)) return false;
+        return true;
+      }
+
+      async function sendToGoogleSheet(record, isEdit, onProgress) {
         if (!state.sheetUrl) return { ok: false, error: '구글시트 URL이 설정되지 않았습니다.' };
+        var notify = typeof onProgress === 'function' ? onProgress : function () {};
         try {
           var sep = state.sheetUrl.indexOf('?') === -1 ? '?' : '&';
           var res = await fetchWithTimeout(state.sheetUrl + sep + 't=' + Date.now(), {
@@ -5966,7 +5990,7 @@
             cache: 'no-store',
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
             body: JSON.stringify(Object.assign({}, record, { pin: state.companyPin || '', author: record.author || state.userName || '' }))
-          }, 15000);
+          }, 10000);
           var text = await res.text();
           var data = null;
           try { data = JSON.parse(text); } catch (e) {}
@@ -5977,12 +6001,19 @@
           return { ok: false, error: errDetail };
         } catch (err) {
           var timedOut = !!(err && (err.isTimeout || err.name === 'AbortError'));
-          // If iOS Safari stalled on redirect after GAS actually wrote the row, verify ID in sheet once
+          // If iOS Safari stalled on redirect after GAS actually wrote/updated the row, verify in sheet (5s max)
           if (record && record.id) {
+            notify('시트 반영 여부 재확인 중... (최대 5초)');
             try {
-              var check = await fetchSheetRecordIds(state.sheetUrl, 8000);
-              if (check && Array.isArray(check.ids)) {
-                var targetId = String(record.id).trim();
+              var check = await fetchSheetRecordIds(state.sheetUrl, 5000);
+              var targetId = String(record.id).trim();
+              if (check && Array.isArray(check.records)) {
+                for (var rIdx = 0; rIdx < check.records.length; rIdx++) {
+                  if (doesServerRecordMatchLocal(check.records[rIdx], record)) {
+                    return { ok: true, recovered: true };
+                  }
+                }
+              } else if (!isEdit && check && Array.isArray(check.ids)) {
                 for (var k = 0; k < check.ids.length; k++) {
                   if (String(check.ids[k]).trim() === targetId) {
                     return { ok: true, recovered: true };
@@ -6013,7 +6044,7 @@
             mode: 'cors',
             redirect: 'follow',
             cache: 'no-store'
-          }, 15000);
+          }, 10000);
           var text = await res.text();
           var data = null;
           try { data = JSON.parse(text); } catch (e) {}
@@ -6035,7 +6066,7 @@
           var timedOut = !!(err && (err.isTimeout || err.name === 'AbortError'));
           // If iOS Safari stalled on redirect after GAS already deleted the row, verify ID absence once
           try {
-            var check = await fetchSheetRecordIds(state.sheetUrl, 8000);
+            var check = await fetchSheetRecordIds(state.sheetUrl, 5000);
             if (check && check.supportsDelete && Array.isArray(check.ids)) {
               var stillExists = false;
               for (var k = 0; k < check.ids.length; k++) {
@@ -6235,10 +6266,12 @@
           persistRecords();
           renderRecords();
 
-          // 2. Sync to Google Sheet with 15s timeout + auto-verification fallback
+          // 2. Sync to Google Sheet with strict 15s total timeout (10s POST + 5s verify)
           if (state.sheetUrl) {
             setStatusBox('saveStatusBox', 'info', '구글시트 전송 및 저장 확인 중... (최대 15초)');
-            var sendRes = await sendToGoogleSheet(record);
+            var sendRes = await sendToGoogleSheet(record, !!editId, function (msg) {
+              setStatusBox('saveStatusBox', 'info', msg);
+            });
             record.synced = !!(sendRes && sendRes.ok);
             if (!record.synced && sendRes && sendRes.error) sheetErr = sendRes.error;
             persistRecords();
@@ -6398,7 +6431,9 @@
         var r = state.records.find(function (item) { return item.id === id; });
         if (!r) return;
         setStatusBox('syncListStatus', 'info', '"' + r.merchant + '" 구글시트 전송 확인 중...');
-        var res = await sendToGoogleSheet(r);
+        var res = await sendToGoogleSheet(r, true, function (msg) {
+          setStatusBox('syncListStatus', 'info', '"' + r.merchant + '" ' + msg);
+        });
         if (res && res.ok) {
           r.synced = true;
           persistRecords();
