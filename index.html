@@ -1431,7 +1431,7 @@
     <!-- Header -->
     <header class="app-header">
       <div class="header-top">
-        <h1 class="app-title">법인카드 영수증 정리 <span class="ver-tag">v3.5</span></h1>
+        <h1 class="app-title">법인카드 영수증 정리 <span class="ver-tag">v3.6</span></h1>
         <div class="badge-group">
           <button type="button" id="badgeUser" class="status-badge" onclick="openModal('modalTeam')">👤 미접속</button>
           <button type="button" id="badgeAi" class="status-badge" onclick="openModal('modalTeam')">AI 미연결</button>
@@ -1798,7 +1798,7 @@
               <label class="label" for="selSpeedMode">판독 속도 모드</label>
               <select id="selSpeedMode" class="control">
                 <option value="fast">초고속 모드 (권장 · 추론 끄기 + 1024px 압축)</option>
-                <option value="precision">정밀 모드 (고화질 1600px · 흐린 영수증용)</option>
+                <option value="precision">정밀 모드 (고화질 1600px · 상위 Flash 모델 자동 적용)</option>
               </select>
             </div>
 
@@ -2035,6 +2035,21 @@
         'gemini-2.5-flash-lite'
       ];
 
+      var PRECISION_MODEL_FALLBACKS = [
+        'gemini-flash-latest',
+        'gemini-2.5-flash',
+        'gemini-flash-lite-latest',
+        'gemini-2.5-flash-lite'
+      ];
+
+      function resolveOcrModel(isPrecision) {
+        var base = String(state.model || 'gemini-flash-latest').trim();
+        if (!isPrecision) return { model: base, upgraded: false };
+        if (base === 'gemini-2.5-flash-lite') return { model: 'gemini-2.5-flash', upgraded: true };
+        if (/lite/i.test(base)) return { model: 'gemini-flash-latest', upgraded: true };
+        return { model: base, upgraded: false };
+      }
+
       var APPS_SCRIPT_TEMPLATE = [
         "const SHEET_RECEIPTS = '영수증내역';",
         "const SHEET_SETTINGS = '앱설정';",
@@ -2198,10 +2213,16 @@
         "  if (!quota.ok) return quota;",
         "",
         "  const isPrecision = Boolean(payload.isPrecision);",
-        "  const primaryModel = String(payload.model || 'gemini-flash-latest').trim();",
+        "  let primaryModel = String(payload.model || 'gemini-flash-latest').trim();",
+        "  if (isPrecision && /lite/i.test(primaryModel)) {",
+        "    primaryModel = primaryModel === 'gemini-2.5-flash-lite' ? 'gemini-2.5-flash' : 'gemini-flash-latest';",
+        "  }",
+        "  const fbList = isPrecision",
+        "    ? ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-flash-lite-latest', 'gemini-2.5-flash-lite']",
+        "    : OCR_MODEL_FALLBACKS;",
         "  const models = [primaryModel];",
-        "  for (let i = 0; i < OCR_MODEL_FALLBACKS.length; i++) {",
-        "    if (models.indexOf(OCR_MODEL_FALLBACKS[i]) === -1) models.push(OCR_MODEL_FALLBACKS[i]);",
+        "  for (let i = 0; i < fbList.length; i++) {",
+        "    if (models.indexOf(fbList[i]) === -1) models.push(fbList[i]);",
         "  }",
         "",
         "  const parts = [{ text: String(payload.prompt || 'OK') }];",
@@ -2213,7 +2234,7 @@
         "    ? { temperature: 0, maxOutputTokens: 8, thinkingConfig: { thinkingBudget: 0 } }",
         "    : {",
         "        temperature: 0,",
-        "        maxOutputTokens: isPrecision ? 1024 : 360,",
+        "        maxOutputTokens: isPrecision ? 2048 : 360,",
         "        responseMimeType: 'application/json'",
         "      };",
         "  if (!payload.testOnly && !isPrecision) {",
@@ -3644,38 +3665,155 @@
         return { payment: null, reason: '' };
       }
 
-      /* ---------------- Project Code / Handwritten Matching ---------------- */
+      /* ---------------- Project Code / Handwritten Matching (한·영 통합) ---------------- */
       function normalizeCode(str) {
         return String(str || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
       }
 
-      function tokenizeText(str) {
-        return String(str || '').toLowerCase().split(/[\s()\[\]\-_.,/]+/).filter(Boolean);
+      var PROJECT_EN_KO_MAP = [
+        ['novelis', '노벨리스'], ['korea', '코리아'], ['hyundai', '현대'],
+        ['motors', '자동차'], ['motor', '모터'], ['ulsan', '울산'],
+        ['incheon', '인천'], ['dangjin', '당진'], ['jeonju', '전주'],
+        ['hwaseong', '화성'], ['ansan', '안산'], ['gyeongju', '경주'],
+        ['gunsan', '군산'], ['gimcheon', '김천'], ['damper', '댐퍼'],
+        ['door', '도어'], ['ingot', '인고트'], ['furnace', '열처리로'],
+        ['melting', '용해로'], ['holding', '보온로'], ['burner', '버너'],
+        ['launder', '런더'], ['snout', '스나우트'], ['duct', '덕트'],
+        ['valve', '밸브'], ['frame', '프레임'], ['base', '베이스'],
+        ['cover', '커버'], ['hood', '후드'], ['chute', '슈트'],
+        ['filter', '필터'], ['tank', '탱크'], ['pump', '펌프'],
+        ['blower', '블로워'], ['fan', '팬'], ['conveyor', '컨베이어'],
+        ['roller', '롤러'], ['roll', '롤'], ['nozzle', '노즐'],
+        ['pipe', '파이프'], ['heater', '히터'], ['sensor', '센서'],
+        ['panel', '판넬'], ['control', '컨트롤'], ['casing', '케이싱'],
+        ['cylinder', '실린더'], ['bracket', '브라켓'], ['brkt', '브라켓'],
+        ['cooler', '쿨러'], ['cooling', '냉각'], ['chiller', '칠러'],
+        ['scrubber', '스크러버'], ['steel', '스틸'], ['pot', '포트'],
+        ['spare', '스페어'], ['strip', '박리'], ['paint', '도막'],
+        ['booth', '부스'], ['chamber', '챔버'], ['line', '라인'],
+        ['unit', '유닛'], ['system', '시스템'], ['assy', '조립'],
+        ['repair', '보수']
+      ];
+
+      var PROJECT_STOPWORDS = {
+        '제작': 1, '보수': 1, '수리': 1, '개보수': 1, '설치': 1, '공사': 1, '작업': 1,
+        '교체': 1, '정비': 1, '현장': 1, '자재': 1, '부품': 1, '납품': 1, '가공': 1,
+        '용접': 1, '축로': 1, '축조': 1, '점검': 1, '설비': 1, '장치': 1, '신규': 1,
+        '추가': 1, '긴급': 1, '관련': 1, '외': 1, '건': 1, '용': 1, '등': 1,
+        '주식회사': 1, '주': 1, '호기': 1, '라인': 1
+      };
+
+      function normalizeProjectBilingual(str) {
+        var out = String(str || '').toLowerCase();
+        for (var i = 0; i < PROJECT_EN_KO_MAP.length; i++) {
+          var en = PROJECT_EN_KO_MAP[i][0];
+          var ko = PROJECT_EN_KO_MAP[i][1];
+          var re = new RegExp('(^|[^a-z])' + en + '(?=$|[^a-z])', 'g');
+          out = out.replace(re, '$1 ' + ko + ' ');
+        }
+        out = out.replace(/현대자동차/g, '현대').replace(/현대차/g, '현대');
+        out = out.replace(/패널/g, '판넬').replace(/패넬/g, '판넬');
+        out = out.replace(/축로/g, '축조');
+        return out;
       }
 
-      function tokenJamoSimilarity(a, b) {
-        var ta = tokenizeText(a);
-        var tb = tokenizeText(b);
-        if (!ta.length || !tb.length) return 0;
-        var sumAB = 0;
-        for (var i = 0; i < ta.length; i++) {
+      function tokenizeBilingual(str) {
+        var norm = normalizeProjectBilingual(str);
+        var rawTokens = norm.split(/[\s()\[\]\-_.,/·]+/).filter(Boolean);
+        var tokens = [];
+        for (var i = 0; i < rawTokens.length; i++) {
+          var parts = rawTokens[i].match(/[a-z]+\d*|\d*[가-힣]+|\d+/g);
+          if (parts) {
+            for (var j = 0; j < parts.length; j++) {
+              if (parts[j]) tokens.push(parts[j]);
+            }
+          }
+        }
+        return tokens;
+      }
+
+      function filterMeaningfulProjectTokens(tokens) {
+        var kept = [];
+        for (var i = 0; i < tokens.length; i++) {
+          var t = tokens[i];
+          if (PROJECT_STOPWORDS[t]) continue;
+          if (/^\d+(?:호기|차|번|개|ea)?$/.test(t)) continue;
+          kept.push(t);
+        }
+        return kept.length ? kept : tokens;
+      }
+
+      function isShortCodeToken(t) {
+        return /^[a-z]{1,4}\d{1,3}$/.test(t) || /^[a-z]{2,4}$/.test(t);
+      }
+
+      function projectTokenPairSim(a, b) {
+        var sc = jamoSimilarity(a, b);
+        if (a.length >= 4 && b.length >= 2 && a.indexOf(b) !== -1) {
+          if (0.88 > sc) sc = 0.88;
+        } else if (b.length >= 4 && a.length >= 2 && b.indexOf(a) !== -1) {
+          if (0.88 > sc) sc = 0.88;
+        }
+        return sc;
+      }
+
+      function scoreProjectNameBilingual(ocrText, projName) {
+        if (!ocrText || !projName) return 0;
+        var sRaw = jamoSimilarity(ocrText, projName);
+        var sBi = jamoSimilarity(normalizeProjectBilingual(ocrText), normalizeProjectBilingual(projName));
+
+        var tOcrAll = tokenizeBilingual(ocrText);
+        var tProjAll = tokenizeBilingual(projName);
+        if (!tOcrAll.length || !tProjAll.length) {
+          return Math.max(sRaw, sBi);
+        }
+
+        var tOcr = filterMeaningfulProjectTokens(tOcrAll);
+        var tProj = filterMeaningfulProjectTokens(tProjAll);
+
+        var ocrScores = [];
+        var ocrSum = 0;
+        var strongHits = 0;
+        var unmatchedCnt = 0;
+        for (var i = 0; i < tOcr.length; i++) {
           var bestA = 0;
-          for (var j = 0; j < tb.length; j++) {
-            var sc = jamoSimilarity(ta[i], tb[j]);
+          for (var j = 0; j < tProj.length; j++) {
+            var sc = projectTokenPairSim(tOcr[i], tProj[j]);
             if (sc > bestA) bestA = sc;
           }
-          sumAB += bestA;
+          ocrScores.push(bestA);
+          ocrSum += bestA;
+          if (bestA >= 0.62) strongHits++;
+          if (bestA < 0.45) unmatchedCnt++;
         }
-        var sumBA = 0;
-        for (var k = 0; k < tb.length; k++) {
+
+        var projNum = 0;
+        var projDen = 0;
+        for (var k = 0; k < tProj.length; k++) {
+          var w = isShortCodeToken(tProj[k]) ? 0.45 : 1.0;
           var bestB = 0;
-          for (var m = 0; m < ta.length; m++) {
-            var sc2 = jamoSimilarity(tb[k], ta[m]);
+          for (var m = 0; m < tOcr.length; m++) {
+            var sc2 = projectTokenPairSim(tProj[k], tOcr[m]);
             if (sc2 > bestB) bestB = sc2;
           }
-          sumBA += bestB;
+          projNum += bestB * w;
+          projDen += w;
         }
-        return ((sumAB / ta.length) + (sumBA / tb.length)) / 2;
+
+        var ocrToProj = ocrSum / tOcr.length;
+        var projToOcr = projDen > 0 ? (projNum / projDen) : 0;
+        var sTok = 0.65 * ocrToProj + 0.35 * projToOcr;
+
+        if (tOcr.length >= 2 && strongHits < 2) {
+          sTok *= 0.72;
+          sBi *= 0.82;
+          sRaw *= 0.82;
+        } else if (unmatchedCnt > 0) {
+          var penalty = Math.max(0.75, 1.0 - 0.14 * (unmatchedCnt / tOcr.length) * 2.0);
+          sTok *= penalty;
+        }
+
+        return Math.max(sRaw, sBi, sTok);
       }
 
       function matchProject(ocrCode, ocrProjectText) {
@@ -3694,24 +3832,28 @@
           }
         }
 
-        // Fuzzy match by project name (both full string and order-independent token Jamo similarity)
+        // Bilingual & typo-resilient fuzzy match by project name
         if (combined) {
           var best = null;
           var bestScore = 0;
+          var secondScore = 0;
           for (var j = 0; j < state.projects.length; j++) {
             var proj = state.projects[j];
             var score = Math.max(
-              jamoSimilarity(combined, proj.name),
-              jamoSimilarity(combined, formatProjectLabel(proj)),
-              tokenJamoSimilarity(combined, proj.name)
+              scoreProjectNameBilingual(combined, proj.name),
+              scoreProjectNameBilingual(combined, formatProjectLabel(proj))
             );
             if (score > bestScore) {
+              secondScore = bestScore;
               bestScore = score;
               best = proj;
+            } else if (score > secondScore) {
+              secondScore = score;
             }
           }
-          if (best && bestScore >= 0.65) {
-            return { project: best, reason: '프로젝트명 유사도 ' + Math.round(bestScore * 100) + '% 매칭' };
+          var isAmbiguousTie = (bestScore < 0.85 && (bestScore - secondScore) < 0.04);
+          if (best && bestScore >= 0.65 && !isAmbiguousTie) {
+            return { project: best, reason: '프로젝트명 한·영 유사도 ' + Math.round(bestScore * 100) + '% 매칭' };
           }
         }
         return { project: null, reason: '' };
@@ -5072,9 +5214,10 @@
         return msg || 'Gemini API 연결에 실패했습니다.';
       }
 
-      async function callGeminiAPI(payload, onProgress, overrideKey, overrideModel) {
+      async function callGeminiAPI(payload, onProgress, overrideKey, overrideModel, fallbackList) {
         var apiKey = (overrideKey != null ? overrideKey : state.apiKey).trim();
         var primaryModel = (overrideModel || state.model || 'gemini-flash-latest').trim();
+        var activeFallbacks = Array.isArray(fallbackList) && fallbackList.length ? fallbackList : MODEL_FALLBACKS;
         if (!apiKey) throw new Error('Gemini API 키가 설정되지 않았습니다.');
 
         var notify = typeof onProgress === 'function' ? onProgress : function () {};
@@ -5103,8 +5246,8 @@
         }
 
         // Stage 2: Fallback models on standard generativelanguage.googleapis.com
-        for (var i = 0; i < MODEL_FALLBACKS.length; i++) {
-          var fbModel = MODEL_FALLBACKS[i];
+        for (var i = 0; i < activeFallbacks.length; i++) {
+          var fbModel = activeFallbacks[i];
           if (fbModel === primaryModel) continue;
           try {
             notify('대체 모델 (' + fbModel + ') 자동 전환 시도 중...');
@@ -5676,15 +5819,22 @@
 
           // Do NOT inject registered project codes or concrete examples into the prompt,
           // otherwise lightweight models hallucinate a listed code when no code is written on the receipt.
+          var modelPlan = resolveOcrModel(isPrecision);
+          var targetModel = modelPlan.model;
+          if (isPrecision && modelPlan.upgraded) {
+            setStatusBox('aiStatusBox', 'info', '정밀 판독: 상위 모델 (' + targetModel + ')로 자동 전환 중...');
+          }
+
           var catListStr = state.categories.slice(0, 15).join('|');
+          var precisionHint = isPrecision ? ' 여백의 한글·영문 손글씨(설비명·현장명)를 정밀하게 판독.' : '';
           var prompt =
             '한국 법인카드 영수증/거래명세서 이미지에서 실제 보이는 글자만 JSON으로 추출(추측·생성 금지): ' +
             '{"projectCode":"이미지에 직접 적힌 공사번호(영문+숫자-숫자 형태)만 그대로 추출. 안 보이면 반드시 빈 문자열. 단말기·승인·사업자·가맹점번호 제외","projectHint":"여백에 손글씨나 비고로 적힌 현장명/프로젝트명만 그대로 추출(없으면 빈 문자열)","cardNumber":"인쇄된 신용/체크카드번호(*포함 그대로·계좌번호 제외)","paymentType":"카드|현금|정기결제 (현금영수증·현금결제 표기가 명확할 때만 현금, 거래명세서 등 카드번호·현금 표기가 없으면 빈 문자열)","category":"영수증 성격에 맞는 계정과목 1개 선택(' + catListStr + ')","merchant":"가맹점/공급업체 상호명만(대표자·성명 제외)","date":"YYYY-MM-DD (오늘 날짜 참고: ' + getTodayStr() + ', 2자리 연도 예:26.12.15는 ' + getTodayStr().slice(0, 4) + '년으로 해석하고 흐린 연도 2016/2026 오인식 주의)","time":"HH:MM","approvalNo":"승인번호(숫자만)","amount":숫자,"memo":"품목 또는 하단 손글씨 적요 요약"}. ' +
-            '이미지에 없는 항목은 반드시 빈 문자열("")로 출력.';
+            '이미지에 없는 항목은 반드시 빈 문자열("")로 출력.' + precisionHint;
 
           var genConfig = {
             temperature: 0,
-            maxOutputTokens: isPrecision ? 1024 : 360,
+            maxOutputTokens: isPrecision ? 2048 : 360,
             responseMimeType: 'application/json'
           };
           if (!isPrecision) {
@@ -5706,16 +5856,16 @@
           if (usePersonalKey) {
             res = await callGeminiAPI(payload, function (msg) {
               setStatusBox('aiStatusBox', 'info', msg);
-            });
+            }, null, targetModel, isPrecision ? PRECISION_MODEL_FALLBACKS : MODEL_FALLBACKS);
           } else {
             res = await callServerGeminiOCR({
-              model: state.model || 'gemini-flash-latest',
+              model: targetModel,
               isPrecision: isPrecision,
               prompt: prompt,
               mimeType: state.currentImageMime,
               imageBase64: imageBase64
             }, function (msg) {
-              setStatusBox('aiStatusBox', 'info', msg);
+              setStatusBox('aiStatusBox', 'info', isPrecision ? ('정밀 판독 (' + targetModel + ') · ' + msg) : msg);
             });
           }
           var parsed = extractJsonFromText(res.text);
